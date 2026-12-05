@@ -233,7 +233,7 @@ prepares the model again before it answers.
    V100, driver 575–579), AMD (ROCm) and Intel Arc (SYCL) images are not packaged.
 2. Multi-GPU options (`GPU`/`GPUS`, `GPU_ROLES`), KV precision (`KV`), `PARALLEL`, tuning (`TUNE`, left at `skip`) and
    `STRATA_SET` engine settings are not exposed.
-3. The Unsloth, Gyro and NVFP4 models are not offered.
+3. The Unsloth, Gyro, NVFP4, Inkling-2-Mini, Hy4-Flash GGUF, Ling-3.2-Air and Qwen4-35B-A3B models are not offered.
 4. Upstream's MCP server (`tools/strata_mcp.py`) is not run.
 5. On one card upstream's default drafter is DFlash2, which answers one request at a time. `PARALLEL` isn't exposed, so
    apps sending requests together queue.
