@@ -19,7 +19,7 @@ export const presetLabels: Record<PresetId, string> = {
     'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, best quality)',
   ),
   'qwen4-ud-iq4_xs': i18n('Qwen4-35B-A3B UD-IQ4_XS (Unsloth GGUF)'),
-  'qwen4-ud-iq3_xxs': i18n('Qwen4-35B-A3B UD-IQ3_XXS (Unsloth GGUF, smallest)'),
+  'qwen4-ud-iq3_xxs': i18n('Qwen4-35B-A3B UD-IQ3_XXS (smallest Unsloth GGUF)'),
   'inkling-sq-20': i18n('Inkling-2-Mini SQ-20 (best quality)'),
   'inkling-sq-15': i18n('Inkling-2-Mini SQ-15'),
   'inkling-sq-10': i18n('Inkling-2-Mini SQ-10 (smallest)'),

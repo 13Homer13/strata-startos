@@ -96,7 +96,7 @@ const dict = {
   'Qwen4-35B-A3B Compact (smallest build)': 87,
   'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, best quality)': 88,
   'Qwen4-35B-A3B UD-IQ4_XS (Unsloth GGUF)': 89,
-  'Qwen4-35B-A3B UD-IQ3_XXS (Unsloth GGUF, smallest)': 90,
+  'Qwen4-35B-A3B UD-IQ3_XXS (smallest Unsloth GGUF)': 90,
   'Inkling-2-Mini SQ-20 (best quality)': 91,
   'Inkling-2-Mini SQ-15': 92,
   'Inkling-2-Mini SQ-10 (smallest)': 93,
