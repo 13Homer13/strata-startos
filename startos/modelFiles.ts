@@ -222,7 +222,8 @@ export async function deleteModelFiles(
     if (possibleOwners.get(path) === 1) await removePath(path)
   }
   for (const path of paths) {
-    if (possibleOwners.get(path) !== 1 && !keep.has(path)) await removePath(path)
+    if (possibleOwners.get(path) !== 1 && !keep.has(path))
+      await removePath(path)
   }
 }
 
