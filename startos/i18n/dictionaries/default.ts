@@ -18,9 +18,9 @@ const dict = {
   // actions/setModel.ts
   'Set Model': 15,
   'Choose which size of the model Strata runs, how much context it keeps and whether it reads pictures. A new size is downloaded on the next start.': 16,
-  'Strata restarts to apply this. A size not downloaded yet takes a long time to fetch and prepare, and each size stays on disk.': 17,
+  'Changing the model or its settings can restart Strata. A new model takes time to download and prepare, and stays on disk.': 17,
   Model: 18,
-  'A size that needs more RAM than this server has still runs, but more slowly, reading part of the model from disk. A size not downloaded yet is a download of 11-84 GB.': 19,
+  'A model may run more slowly from disk when RAM is low. If it does not load, try a smaller model or a shorter context. Download sizes exclude extra files and preparation space.': 19,
   '${ram} GB RAM, ${download} GB download': 20,
   'Qwen3.8-Flash-Next IQ2_XS (recommended)': 21,
   'Qwen3.8-Flash-Next Q2_0 (fastest)': 22,
@@ -40,11 +40,11 @@ const dict = {
 
   // init/watchSetup.ts
   'Set an API key so only your apps can use Strata': 36,
-  'Choose a model size before the first start; it is an 11-84 GB download': 37,
+  'Choose a model before the first start': 37,
 
   // main.ts
   'No Web UI password. Run the "Set Web UI Password" action.': 38,
-  'The model is downloaded. Preparing it and applying its settings: a few minutes, longer the first time.': 39,
+  'The model weights are on disk. Finishing setup.': 39,
   'Downloading the model: ${done} of ${total} GB (${percent}%)': 40,
   'The Web UI is ready': 42,
   'Strata is not ready yet: it is downloading, preparing or loading the model. The Strata API health check in StartOS shows how far it is.': 44,
@@ -72,7 +72,7 @@ const dict = {
   'No model is downloaded.': 61,
   'Delete Models': 62,
   'Free disk space by removing downloaded model sizes you no longer use.': 63,
-  'The files are deleted permanently. A deleted size is downloaded again (11-84 GB) if you choose it in "Set Model" later.': 64,
+  'The files are deleted permanently. Choosing a deleted model again downloads it on the next start.': 64,
   'The model in use cannot be deleted. Switch to another one with "Set Model" first.': 65,
   'That model is no longer on disk.': 66,
   'Could not delete: ${models}': 67,
@@ -92,7 +92,7 @@ const dict = {
 
   // actions/setModel.ts
   '${ram} GB RAM, downloaded': 80,
-  'more than this server has, slower': 86,
+  'more RAM than this server has': 86,
   'Qwen4-35B-A3B Compact (smallest build)': 87,
   'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, best quality)': 88,
   'Qwen4-35B-A3B UD-IQ4_XS (Unsloth GGUF)': 89,

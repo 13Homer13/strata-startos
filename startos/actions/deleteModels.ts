@@ -1,13 +1,11 @@
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { deleteModel, downloadedModels, formatGB } from '../modelFiles'
+import { deleteModelFiles, downloadedModels, formatGB } from '../modelFiles'
 import { sdk } from '../sdk'
-import { PresetId, presets } from '../utils'
+import { isPresetId } from '../utils'
 import { presetLabels } from './setModel'
 
 const { InputSpec, Value } = sdk
-
-const isPresetId = (id: string): id is PresetId => id in presets
 
 const inputSpec = InputSpec.of({
   models: Value.dynamicMultiselect(async () => {
@@ -47,7 +45,7 @@ export const deleteModels = sdk.Action.withInput(
       'Free disk space by removing downloaded model sizes you no longer use.',
     ),
     warning: i18n(
-      'The files are deleted permanently. A deleted size is downloaded again (11-84 GB) if you choose it in "Set Model" later.',
+      'The files are deleted permanently. Choosing a deleted model again downloads it on the next start.',
     ),
     allowedStatuses: 'any',
     group: null,
@@ -59,10 +57,10 @@ export const deleteModels = sdk.Action.withInput(
   async ({ effects }) => {},
 
   async ({ effects, input }) => {
+    const onDisk = new Set((await downloadedModels()).map((m) => m.id))
     const active = await storeJson.read((s) => s.preset).once()
-    const onDisk = new Map((await downloadedModels()).map((m) => [m.id, m]))
     const chosen = input.models.filter(isPresetId)
-    if (chosen.includes(active as PresetId)) {
+    if (active && chosen.includes(active)) {
       throw new Error(
         i18n(
           'The model in use cannot be deleted. Switch to another one with "Set Model" first.',
@@ -73,7 +71,9 @@ export const deleteModels = sdk.Action.withInput(
       throw new Error(i18n('That model is no longer on disk.'))
     }
 
-    for (const id of chosen) await deleteModel(id)
+    const retained = [...onDisk].filter((id) => !chosen.includes(id))
+    if (active && !onDisk.has(active)) retained.push(active)
+    await deleteModelFiles(chosen, retained)
 
     const left = new Set((await downloadedModels()).map((m) => m.id))
     const failed = chosen.filter((id) => left.has(id))
