@@ -27,7 +27,8 @@ Any model name works.
    with images off. **Swift 1.5** thinks for less time before it answers. The **Coder** fits 32 GB of RAM and is good
    at code, but weaker at everything else. Pick the context by what you'll use it for: 32K is enough for chatting, but
    coding agents such as opencode need **128K** (their instructions alone take about 10K tokens).
-4. Start Strata. The first start downloads the model (58–84 GB) and prepares it, which can take hours. The
+   **Qwen4-35B-A3B** (Compact, or an Unsloth GGUF build) and **Inkling-2-Mini** (SQ-20, SQ-15, SQ-10) are also on the list. Qwen4 can't read pictures yet, so the Images setting is ignored for it. Compact is made for a 12–16 GB graphics card; on a smaller card it still runs, but slower.
+4. Start Strata. The first start downloads the model (11–84 GB) and prepares it, which can take hours. The
    **Strata API** check shows how much is downloaded, then that the model is being prepared, then that it is loading.
    The logs print the download's progress every 10%.
 5. When the check turns green, open the **Web UI and API** interface, log in, and send a chat to make sure it answers.
@@ -108,7 +109,7 @@ Run **Set Model** again. Strata restarts. A size you haven't used before is down
 the context or images re-applies the model you already have, which takes a few minutes, not hours. Settings you saved
 in the Web UI's **Model settings** card are kept.
 
-Each size stays on disk (60–85 GB each). To free space, run **Delete Models** and pick the sizes you no longer use;
+Each size stays on disk (11–85 GB each). To free space, run **Delete Models** and pick the sizes you no longer use;
 the one in use can't be deleted.
 
 ## Changing the API key or password
@@ -120,7 +121,7 @@ without restarting anything.
 
 ## Backups
 
-A backup holds your API key, Web UI password and model choice, not the model itself (60–85 GB). After a restore, the
+A backup holds your API key, Web UI password and model choice, not the model itself (about 11–85 GB, depending on the model). After a restore, the
 first start downloads the model again.
 
 ## If the page won't open

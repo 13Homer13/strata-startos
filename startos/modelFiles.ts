@@ -5,6 +5,7 @@ import {
   configFile,
   dataDir,
   installDir,
+  modelDir,
   modelShards,
   modelTag,
   Preset,
@@ -14,12 +15,20 @@ import {
 
 // What Strata keeps per model in the main volume. The vision encoder
 // (models/mmproj-*.gguf), the MTP draft layer (mtp/) and the DFlash2 drafter
-// (dflash2/) are shared by every model and stay.
+// (dflash2/) are shared by every model and stay. Qwen4 and Inkling share one
+// folder per family: only the preset's own files go, with their .done and
+// .part marks.
 const modelPaths = (preset: Preset) => {
   const config = `${installDir}/${configFile(preset)}`
   const base = config.slice(0, -'.json'.length)
+  const models = preset.files
+    ? (preset.own ?? []).flatMap((name) => {
+        const file = `${dataDir}/models/${modelDir(preset)}/${name}`
+        return [file, `${file}.done`, `${file}.part`]
+      })
+    : [`${dataDir}/models/${modelTag(preset)}`]
   return [
-    `${dataDir}/models/${modelTag(preset)}`,
+    ...models,
     `${dataDir}/packs/${modelTag(preset).toLowerCase()}`,
     config,
     `${config}.bak`,
@@ -56,7 +65,24 @@ async function sizeOf(path: string): Promise<number> {
 export async function downloadProgress(
   preset: Preset,
 ): Promise<{ bytes: number; done: boolean }> {
-  const dir = sdk.volumes.main.subpath(`${dataDir}/models/${modelTag(preset)}`)
+  const dir = sdk.volumes.main.subpath(`${dataDir}/models/${modelDir(preset)}`)
+  if (preset.files) {
+    // Named files with pinned sizes: whole when the size matches and no .part
+    // is left beside it.
+    let bytes = 0
+    const whole = new Set<string>()
+    for (const [name, pinned] of Object.entries(preset.files)) {
+      const size = await sizeOf(join(dir, name))
+      const part = await sizeOf(join(dir, `${name}.part`))
+      bytes += size + part
+      if (size === pinned && part === 0) whole.add(name)
+    }
+    const needOne = preset.oneOf ? preset.oneOf.some((n) => whole.has(n)) : true
+    return {
+      bytes,
+      done: needOne && (preset.required ?? []).every((n) => whole.has(n)),
+    }
+  }
   const names = await readdirSafe(dir)
   let bytes = 0
   for (const name of names) {

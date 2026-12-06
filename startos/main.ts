@@ -218,7 +218,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
           FAMILY: preset.family,
           MODEL: preset.model,
           CONTEXT: store.context,
-          VISION: visionValues[store.vision] ?? 'off',
+          // Qwen4 cannot read pictures in the app yet, on any device (upstream 0.2.27, fixed in 0.2.28).
+          VISION:
+            preset.family === 'qwen4-35b-a3b'
+              ? 'off'
+              : (visionValues[store.vision] ?? 'off'),
           PORT: String(strataPort),
           // Replaces the key saved in the preset on every start.
           API_KEY: apiKey,
@@ -250,14 +254,15 @@ export const main = sdk.setupMain(async ({ effects }) => {
               ),
             }
           }
-          const total = preset.downloadGB * 1e9
+          // The bigger PLE table (setup picks it on large-RAM servers) can pass the listed size.
+          const total = Math.max(preset.downloadGB * 1e9, bytes)
           return {
             result: 'loading',
             message: i18n(
               'Downloading the model: ${done} of ${total} GB (${percent}%)',
               {
                 done: formatGB(bytes),
-                total: preset.downloadGB,
+                total: formatGB(total),
                 percent: Math.min(99, Math.floor((100 * bytes) / total)),
               },
             ),

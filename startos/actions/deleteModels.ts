@@ -47,7 +47,7 @@ export const deleteModels = sdk.Action.withInput(
       'Free disk space by removing downloaded model sizes you no longer use.',
     ),
     warning: i18n(
-      'The files are deleted permanently. A deleted size is downloaded again (58-84 GB) if you choose it in "Set Model" later.',
+      'The files are deleted permanently. A deleted size is downloaded again (11-84 GB) if you choose it in "Set Model" later.',
     ),
     allowedStatuses: 'any',
     group: null,
