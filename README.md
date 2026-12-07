@@ -179,8 +179,9 @@ Four actions, all safe to run in any state.
   username `admin` and the password (masked, copyable). Rotating it rewrites nginx's password file without
   restarting Strata.
 - **Delete Models** — lists sizes with model, pack or settings files on disk, including incomplete downloads. It
-  shows their size and the part shared with another downloaded size. The configured size cannot be deleted.
-  Qwen3.8's shared vision encoder and the caches in `Strata-data/mtp/` and `Strata-data/dflash2/` stay.
+  shows their size and the part shared with another downloaded or configured size. The configured size cannot be
+  deleted. Known shared files that no downloaded or configured size uses appear as one **Unused shared files**
+  entry. Qwen3.8's shared vision encoder and the caches in `Strata-data/mtp/` and `Strata-data/dflash2/` stay.
 
 ## Tasks
 
