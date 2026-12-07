@@ -21,9 +21,7 @@ export const watchSetup = sdk.setupOnInit(async (effects) => {
   }
   if (!(await storeJson.read((s) => s.preset).const(effects))) {
     await sdk.action.createOwnTask(effects, setModel, 'critical', {
-      reason: i18n(
-        'Choose a model size before the first start; it is a 58-84 GB download',
-      ),
+      reason: i18n('Choose a model before the first start'),
     })
   }
 })

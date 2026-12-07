@@ -2,7 +2,13 @@ import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
 import { downloadProgress } from '../modelFiles'
 import { sdk } from '../sdk'
-import { contexts, PresetId, presets, systemMemoryGB } from '../utils'
+import {
+  contexts,
+  isPresetId,
+  PresetId,
+  presets,
+  systemMemoryGB,
+} from '../utils'
 
 const { InputSpec, Value } = sdk
 
@@ -14,9 +20,16 @@ export const presetLabels: Record<PresetId, string> = {
   coder: i18n('Coder (for coding; fits 32 GB of RAM)'),
   'swift-iq2_xs': i18n('Swift 1.5 IQ2_XS (shorter thinking)'),
   'swift-iq3_xxs': i18n('Swift 1.5 IQ3_XXS (shorter thinking)'),
+  'qwen4-compact': i18n('Qwen4-35B-A3B Compact (smallest build)'),
+  'qwen4-ud-q4_k_xl': i18n(
+    'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, best quality)',
+  ),
+  'qwen4-ud-iq4_xs': i18n('Qwen4-35B-A3B UD-IQ4_XS (Unsloth GGUF)'),
+  'qwen4-ud-iq3_xxs': i18n('Qwen4-35B-A3B UD-IQ3_XXS (smallest Unsloth GGUF)'),
+  'inkling-sq-20': i18n('Inkling-2-Mini SQ-20 (best quality)'),
+  'inkling-sq-15': i18n('Inkling-2-Mini SQ-15'),
+  'inkling-sq-10': i18n('Inkling-2-Mini SQ-10 (smallest)'),
 }
-
-const isPresetId = (id: string): id is PresetId => id in presets
 
 const inputSpec = InputSpec.of({
   preset: Value.dynamicSelect(async () => {
@@ -24,16 +37,21 @@ const inputSpec = InputSpec.of({
     const ids = Object.keys(presets) as PresetId[]
     const fits = (id: PresetId) => ramGB === 0 || ramGB >= presets[id].ramGB
     const label = async (id: PresetId) => {
-      const { ramGB: ram, downloadGB: download } = presets[id]
-      const size = (await downloadProgress(presets[id])).done
+      const preset = presets[id]
+      const ram = preset.ramGB
+      const { done, totalBytes } = await downloadProgress(preset)
+      const size = done
         ? i18n('${ram} GB RAM, downloaded', { ram })
-        : i18n('${ram} GB RAM, ${download} GB download', { ram, download })
-      return `${presetLabels[id]} · ${size}${fits(id) ? '' : ` (${i18n('more than this server has, slower')})`}`
+        : i18n('${ram} GB RAM, ${download} GB download', {
+            ram,
+            download: Math.ceil(totalBytes / 1e9),
+          })
+      return `${presetLabels[id]} · ${size}${fits(id) ? '' : ` (${i18n('more RAM than this server has')})`}`
     }
     return {
       name: i18n('Model'),
       description: i18n(
-        'A size that needs more RAM than this server has still runs, but more slowly, reading part of the model from disk. A size not downloaded yet is a download of 58-84 GB.',
+        'A model may run more slowly from disk when RAM is low. If it does not load, try a smaller model or a shorter context. Download sizes exclude extra files and preparation space.',
       ),
       default: fits('iq2_xs') ? 'iq2_xs' : 'coder',
       values: Object.fromEntries(
@@ -56,7 +74,7 @@ const inputSpec = InputSpec.of({
   vision: Value.select({
     name: i18n('Images'),
     description: i18n(
-      'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none.',
+      'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4-35B-A3B cannot read pictures yet, so this is ignored for it.',
     ),
     default: 'no',
     values: {
@@ -76,7 +94,7 @@ export const setModel = sdk.Action.withInput(
       'Choose which size of the model Strata runs, how much context it keeps and whether it reads pictures. A new size is downloaded on the next start.',
     ),
     warning: i18n(
-      'Strata restarts to apply this. A size not downloaded yet takes a long time to fetch and prepare, and each size stays on disk.',
+      'Changing the model or its settings can restart Strata. A new model takes time to download and prepare, and stays on disk.',
     ),
     allowedStatuses: 'any',
     group: null,

@@ -31,9 +31,14 @@ Take the highest version that `ghcr.io/niko1221/strata` actually lists (the imag
    them from the image:
    `docker run --rm --entrypoint /opt/strata/terminal/python/bin/python3 -w /opt/strata/terminal <image> -c 'import setup; print(setup.MODELS)'`.
    Diff `HF_REVISIONS` and the associated hash tables too. Check the download and `.done` handling before claiming
-   in the release notes that an update re-downloads an existing model.
+   in the release notes that an update re-downloads an existing model. For presets that share a family folder, also
+   check the file pins, alternative downloads and prepared paths in the family's installer against `namedFiles`.
 4. Check that the nginx `sub_filter` targets in `startos/main.ts` still exist in the image's
    `/opt/strata/terminal/serve/web/` (`</head>`, the `strata.apikey` localStorage key, the `#api-key` field).
 5. Set `version` in `startos/versions/current.ts` to the tag without its `v` (`0.2.3` → `0.2.3:0`) and update
    the release notes.
-6. `make`, then install and confirm a model still starts and answers on `/v1`.
+6. `make`, then install and confirm a model still starts and answers on `/v1`. When the model layout changes, download
+   two builds that share files, switch to a model in another family, and delete the two builds one at a time. Check
+   that per-build files go with their build and that shared files survive the first deletion but not the last.
+   Also check the stopped service: select an undownloaded sibling, delete its last downloaded sibling, then select a
+   model in another family. The shared files must become selectable as **Unused shared files**.

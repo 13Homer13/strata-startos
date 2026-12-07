@@ -141,9 +141,17 @@ const notReadyPage = () => `<!doctype html>
 
 export const main = sdk.setupMain(async ({ effects }) => {
   const apiKey = await credentialsJson.read((c) => c.apiKey).const(effects)
-  // Not the whole store: a new UI password must not restart (and reload) the model.
+  // A new UI password must not restart (and reload) the model.
+  // Changing only Images must not restart Qwen4.
   const store = await storeJson
-    .read((s) => ({ preset: s.preset, context: s.context, vision: s.vision }))
+    .read((s) => ({
+      preset: s.preset,
+      context: s.context,
+      vision:
+        s.preset && presets[s.preset].family === 'qwen4-35b-a3b'
+          ? 'off'
+          : (visionValues[s.vision] ?? 'off'),
+    }))
     .const(effects)
   // Read once: a new password reaches nginx below without a restart.
   const uiPassword = await storeJson.read((s) => s.uiPassword).once()
@@ -218,7 +226,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           FAMILY: preset.family,
           MODEL: preset.model,
           CONTEXT: store.context,
-          VISION: visionValues[store.vision] ?? 'off',
+          VISION: store.vision,
           PORT: String(strataPort),
           // Replaces the key saved in the preset on every start.
           API_KEY: apiKey,
@@ -241,24 +249,21 @@ export const main = sdk.setupMain(async ({ effects }) => {
             return { result: 'loading', message: i18n('The model is loading') }
           }
           // No config yet: setup.py is running (first start, or Set Model).
-          const { bytes, done } = await downloadProgress(preset)
+          const { bytes, totalBytes, done } = await downloadProgress(preset)
           if (done) {
             return {
               result: 'loading',
-              message: i18n(
-                'The model is downloaded. Preparing it and applying its settings: a few minutes, longer the first time.',
-              ),
+              message: i18n('The model weights are on disk. Finishing setup.'),
             }
           }
-          const total = preset.downloadGB * 1e9
           return {
             result: 'loading',
             message: i18n(
               'Downloading the model: ${done} of ${total} GB (${percent}%)',
               {
                 done: formatGB(bytes),
-                total: preset.downloadGB,
-                percent: Math.min(99, Math.floor((100 * bytes) / total)),
+                total: formatGB(totalBytes),
+                percent: Math.min(99, Math.floor((100 * bytes) / totalBytes)),
               },
             ),
           }

@@ -61,10 +61,10 @@ is part of the image (`/opt/strata/components/engine/`), so a start never compil
 
 Two volumes. `main` holds everything Strata downloads and prepares; `public` holds the API key.
 
-| Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                  |
-| -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`   | `/data` in `strata-sub` | `Strata-data/models/<SIZE>/` (GGUF shards), `Strata-data/packs/<size>/` (prepared packs), `Strata-data/mtp/` (draft layer), `Strata-data/dflash2/` (DFlash2 drafter, about 0.8 GB), `install/strata-<tag>.json` (each model's run settings, plus its `.log`), `state/` (the `docker` preset, tuning, a copy of the key), `config/` and `home/` (the Terminal's own), `startos/store.json` |
-| `public` | not mounted by Strata   | `credentials.json` — `{ "apiKey": "…" }`, readable by services that depend on Strata                                                                                                                                                                                                                                                                                                      |
+| Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`   | `/data` in `strata-sub` | `Strata-data/models/<SIZE>/` (GGUF shards of the Qwen3.8 sizes, Swift and Coder) or `Strata-data/models/qwen4-35b-a3b/` and `Strata-data/models/inkling-2-mini/` (one folder per family, named files), `Strata-data/packs/<size>/` (prepared packs), `Strata-data/mtp/` (draft layer), `Strata-data/dflash2/` (DFlash2 drafter, about 0.8 GB), `install/strata-<tag>.json` (each model's run settings, plus its `.log`), `state/` (the `docker` preset, tuning, a copy of the key), `config/` and `home/` (the Terminal's own), `startos/store.json` |
+| `public` | not mounted by Strata   | `credentials.json` — `{ "apiKey": "…" }`, readable by services that depend on Strata                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
 
 The image's environment sets `STRATA_INSTALL_DIR=/data/install`, `XDG_STATE_HOME=/data/state`,
 `XDG_CONFIG_HOME=/data/config` and `HOME=/data/home`. On its first start over a volume in upstream's older layout, the entrypoint moves
@@ -73,9 +73,13 @@ The image's environment sets `STRATA_INSTALL_DIR=/data/install`, `XDG_STATE_HOME
 failed), the entrypoint stops with "There are model files in …" rather than download the model again; the package
 sets neither `MODEL_PATH` nor `ALLOW_DOWNLOAD`, so move them into `Strata-data/models/<tag>/` with `package attach`.
 
-Each model size costs roughly 60–85 GB on `main` (download plus prepared pack). Switching sizes accumulates them
-until **Delete Models** removes one. Shard 2 is hard-linked between the Qwen sizes and the Coder, so its ~30 GB are
-freed only when every size sharing it is deleted.
+Each Qwen3.8, Swift or Coder size uses roughly 60–85 GB on `main` (download plus prepared pack). Qwen4 and
+Inkling-2-Mini weights take about 11–36 GB before extras. Setup writes another 17–24 GB per Qwen4 Unsloth build
+for its prepared `trunk40` GGUF, alongside the pack and shared drafter files. Switching sizes accumulates them
+until **Delete Models** removes one. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
+Inkling's shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
+and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
+leaves any of those files without a build, the action lists them as **Unused shared files**.
 
 ## File Models
 
@@ -143,8 +147,8 @@ address fails for those services because they don't trust the server's root CA.
 ## Installation and First-Run Flow
 
 Nothing is downloaded at install. Three critical tasks block the first start until the user runs **API Key**,
-**Set Web UI Password** and **Set Model**. On the first start after that, the entrypoint downloads the chosen size from Hugging Face (58–84 GB, plus a
-drafter: a ~1.2 GB download for the DFlash2 drafter where the engine and the model support it, else the ~5 GB MTP draft layer),
+**Set Web UI Password** and **Set Model**. On the first start after that, the entrypoint downloads the chosen weights
+from Hugging Face (roughly 11–84 GB, plus any picture reader and drafter files),
 prepares its pack, writes `install/strata-<tag>.json`, and only then loads the model. That can take hours on a slow
 connection. Later starts skip straight to loading, which takes 1–3 minutes while Strata reads 35–55 GB into RAM and
 page-locks part of it. The first start on a new engine version is the exception: the entrypoint drops run settings that
@@ -164,18 +168,20 @@ Four actions, all safe to run in any state.
   model (1–3 minutes), and every client must be given the new key. The result shows the key (masked, copyable) and,
   below it, the interface's bridge Base URL (`http://10.0.3.1:<port>/v1`) for Open WebUI and other services on the
   same server. With no key yet (the install task), the field opens with a freshly generated key, so Submit sets it.
-- **Set Model** — chooses the size, context (32K/64K/128K) and image support. A size whose RAM figure (upstream's `ram_gb`)
-  exceeds the server's `MemTotal` is labelled slower but stays selectable, as upstream allows: setup's low-RAM mode
-  (`--low-ram auto`) then reads part of the model from disk. A size whose shards all carry setup's `.done` mark is labelled "downloaded"; every other size shows its
-  download size. Submitting the same values is a no-op. Any change restarts Strata; a size not yet on disk is downloaded
-  and prepared on that start, and a changed context or image setting for a downloaded size re-runs setup without
-  re-downloading. Old sizes stay on disk.
+- **Set Model** — chooses the model (Qwen3.8-Flash-Next, Swift, Coder, Qwen4-35B-A3B and Inkling-2-Mini), context
+  (32K/64K/128K) and image support. When upstream's RAM figure exceeds this server's `MemTotal`, the choice is
+  marked but remains selectable. A model may load more slowly from disk or fail to load, depending on the context
+  and available memory. A size whose shards all carry setup's `.done` mark (Qwen4 and Inkling: whose required
+  weights are whole at their pinned size) is labelled "downloaded"; otherwise the action shows an estimated weight
+  download. A change to the selected model or its effective settings restarts Strata. Changing Images on Qwen4
+  saves the preference for other models without restarting. Old sizes stay on disk.
 - **Set Web UI Password** — generates a 32-character password, writes `uiPassword` to `store.json`, and returns the
   username `admin` and the password (masked, copyable). Rotating it rewrites nginx's password file without
   restarting Strata.
-- **Delete Models** — lists every size with files on disk (`Strata-data/models/<SIZE>/`, `Strata-data/packs/<size>/`, its run settings), with its
-  size and the part shared with another size. The size in use is disabled and refused. Deletes the selected sizes'
-  folders and configs, then checks they are gone. The vision encoder, the MTP draft layer and the DFlash2 drafter are shared and stay.
+- **Delete Models** — lists sizes with model, pack or settings files on disk, including incomplete downloads. It
+  shows their size and the part shared with another downloaded or configured size. The configured size cannot be
+  deleted. Known shared files that no downloaded or configured size uses appear as one **Unused shared files**
+  entry. Qwen3.8's shared vision encoder and the caches in `Strata-data/mtp/` and `Strata-data/dflash2/` stay.
 
 ## Tasks
 
@@ -195,14 +201,13 @@ Two checks, listed in this order.
 
 **Strata API** (`primary`, 15-minute grace period). It asks Strata's `GET /health` (no key needed) whether the model
 is `loaded`. While the server is not answering and the selected size has no run settings, setup is running, and the
-check reads the files under `Strata-data/models/<SIZE>/` to say how far it is:
+check reads the selected build's downloads under `Strata-data/models/` to say how far it is:
 
-- **Loading — "Downloading the model: X of Y GB (Z%)"**: the bytes on disk of the shards and their `.part` files
-  against the size's download (bytes on disk, since the download fills a sparse `.part` over 8 connections). Expected
-  on a first start and after picking a new size. The logs print a progress line every 10%. Not a fault.
-- **Loading — "The model is downloaded. Preparing it and applying its settings"**: every shard has its `.done` mark,
-  so setup is preparing the pack, fetching the MTP draft layer or the DFlash2 drafter (first time only) or just re-applying a changed context
-  or image setting. Minutes, not hours.
+- **Loading — "Downloading the model: X of Y GB (Z%)"**: bytes on disk, including allocated bytes in sparse `.part`
+  files. For Qwen4 Compact the total follows the PLE table once its download is visible. The logs print a progress
+  line every 10%.
+- **Loading — "The model weights are on disk. Finishing setup."**: the required weights are present. Strata can still
+  fetch auxiliary files, prepare a pack or apply settings.
 - **Loading — "The model is loading"** after setup, or while `/health` says `loaded: false`: the model is being loaded into RAM (1–3 minutes, longer on a
   first load). It stays a loading state past the grace period, which a first start spends downloading. If the engine
   runs out of RAM the daemon exits and the check shows `primary daemon exited`; look in the logs for
@@ -221,7 +226,7 @@ check reads the files under `Strata-data/models/<SIZE>/` to say how far it is:
 ## Backups and Restore
 
 Volume copies: `public` whole, and only the `startos/` directory of `main`. `Strata-data/`, `install/` and `state/` are
-deliberately excluded — the model files are 70 GB or more per size, all re-downloadable, and the run settings and
+deliberately excluded — the model files take tens of gigabytes and can be downloaded again. The run settings and
 preset only describe files that are not in the backup.
 
 A restored instance keeps its API key, Web UI password and model choice, so no task is raised, but its first start downloads and
@@ -233,7 +238,9 @@ prepares the model again before it answers.
    V100, driver 575–579), AMD (ROCm) and Intel Arc (SYCL) images are not packaged.
 2. Multi-GPU options (`GPU`/`GPUS`, `GPU_ROLES`), KV precision (`KV`), `PARALLEL`, tuning (`TUNE`, left at `skip`) and
    `STRATA_SET` engine settings are not exposed.
-3. The Unsloth, Gyro and NVFP4 models are not offered.
+3. The Gyro and NVFP4 models, Qwen4's Balanced and Ultra builds, Inkling-2-Mini's two GGUF builds, Hy4-Flash GGUF
+   and Ling-3.2-Air are not offered. The package runs Qwen4 with pictures off. Upstream sizes Compact for a 12–16 GB
+   card. On a server with more RAM, setup can choose the 21.8 GB PLE table instead of the 11.5 GB table.
 4. Upstream's MCP server (`tools/strata_mcp.py`) is not run.
 5. On one card upstream's default drafter is DFlash2, which answers one request at a time. `PARALLEL` isn't exposed, so
    apps sending requests together queue.

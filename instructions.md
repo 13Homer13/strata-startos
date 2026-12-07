@@ -27,7 +27,11 @@ Any model name works.
    with images off. **Swift 1.5** thinks for less time before it answers. The **Coder** fits 32 GB of RAM and is good
    at code, but weaker at everything else. Pick the context by what you'll use it for: 32K is enough for chatting, but
    coding agents such as opencode need **128K** (their instructions alone take about 10K tokens).
-4. Start Strata. The first start downloads the model (58–84 GB) and prepares it, which can take hours. The
+   **Qwen4-35B-A3B** (Compact or an Unsloth GGUF build) and **Inkling-2-Mini** (SQ-20, SQ-15, SQ-10) are also on
+   the list. Images are off for Qwen4. Compact is designed for a 12–16 GB graphics card. If a model does not load,
+   try a smaller model or shorter context.
+4. Start Strata. The first start downloads the weights (roughly 11–84 GB, plus any extra files) and prepares the
+   model, which can take hours. The
    **Strata API** check shows how much is downloaded, then that the model is being prepared, then that it is loading.
    The logs print the download's progress every 10%.
 5. When the check turns green, open the **Web UI and API** interface, log in, and send a chat to make sure it answers.
@@ -104,12 +108,13 @@ Set `ANTHROPIC_BASE_URL` to the interface address without `/v1`, and `ANTHROPIC_
 
 ## Changing the model
 
-Run **Set Model** again. Strata restarts. A size you haven't used before is downloaded on that start. Changing only
-the context or images re-applies the model you already have, which takes a few minutes, not hours. Settings you saved
-in the Web UI's **Model settings** card are kept.
+Run **Set Model** again. Strata restarts if you change the model, its context or a supported image setting. With
+Qwen4 selected, changing only Images saves your preference for other models without restarting Strata. A size you
+haven't used before is downloaded on the next start. Settings you saved in the Web UI's **Model settings** card are kept.
 
-Each size stays on disk (60–85 GB each). To free space, run **Delete Models** and pick the sizes you no longer use;
-the one in use can't be deleted.
+Each size stays on disk. To free space, run **Delete Models** and pick the sizes you no longer use; the configured
+size can't be deleted. Files those sizes share with another downloaded or configured size remain on disk. If
+switching models leaves them unused, select **Unused shared files** in **Delete Models** to reclaim the space.
 
 ## Changing the API key or password
 
@@ -120,8 +125,8 @@ without restarting anything.
 
 ## Backups
 
-A backup holds your API key, Web UI password and model choice, not the model itself (60–85 GB). After a restore, the
-first start downloads the model again.
+A backup holds your API key, Web UI password and model choice, not the downloaded model files. After a restore,
+the first start downloads the model again.
 
 ## If the page won't open
 

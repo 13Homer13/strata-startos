@@ -18,9 +18,9 @@ const dict = {
   // actions/setModel.ts
   'Set Model': 15,
   'Choose which size of the model Strata runs, how much context it keeps and whether it reads pictures. A new size is downloaded on the next start.': 16,
-  'Strata restarts to apply this. A size not downloaded yet takes a long time to fetch and prepare, and each size stays on disk.': 17,
+  'Changing the model or its settings can restart Strata. A new model takes time to download and prepare, and stays on disk.': 17,
   Model: 18,
-  'A size that needs more RAM than this server has still runs, but more slowly, reading part of the model from disk. A size not downloaded yet is a download of 58-84 GB.': 19,
+  'A model may run more slowly from disk when RAM is low. If it does not load, try a smaller model or a shorter context. Download sizes exclude extra files and preparation space.': 19,
   '${ram} GB RAM, ${download} GB download': 20,
   'Qwen3.8-Flash-Next IQ2_XS (recommended)': 21,
   'Qwen3.8-Flash-Next Q2_0 (fastest)': 22,
@@ -32,7 +32,7 @@ const dict = {
   Context: 28,
   'How much text the model keeps in mind at once. Coding agents such as opencode need 128K. Longer contexts use more memory.': 29,
   Images: 30,
-  'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none.': 31,
+  'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4-35B-A3B cannot read pictures yet, so this is ignored for it.': 31,
   Off: 32,
   'On (GPU)': 33,
   'On (CPU)': 34,
@@ -40,11 +40,11 @@ const dict = {
 
   // init/watchSetup.ts
   'Set an API key so only your apps can use Strata': 36,
-  'Choose a model size before the first start; it is a 58-84 GB download': 37,
+  'Choose a model before the first start': 37,
 
   // main.ts
   'No Web UI password. Run the "Set Web UI Password" action.': 38,
-  'The model is downloaded. Preparing it and applying its settings: a few minutes, longer the first time.': 39,
+  'The model weights are on disk. Finishing setup.': 39,
   'Downloading the model: ${done} of ${total} GB (${percent}%)': 40,
   'The Web UI is ready': 42,
   'Strata is not ready yet: it is downloading, preparing or loading the model. The Strata API health check in StartOS shows how far it is.': 44,
@@ -68,16 +68,17 @@ const dict = {
   '${shared} GB shared with another size': 57,
   'in use': 58,
   'Models to delete': 59,
-  'The model in use cannot be deleted; switch to another one with "Set Model" first. A file shared with another size is freed only when every size using it is deleted.': 60,
+  'The configured model cannot be deleted. Switch to another one with "Set Model" first. Shared files stay while a downloaded or configured model uses them.': 60,
   'No model is downloaded.': 61,
   'Delete Models': 62,
   'Free disk space by removing downloaded model sizes you no longer use.': 63,
-  'The files are deleted permanently. A deleted size is downloaded again (58-84 GB) if you choose it in "Set Model" later.': 64,
+  'The files are deleted permanently. Choosing a deleted model again downloads it on the next start.': 64,
   'The model in use cannot be deleted. Switch to another one with "Set Model" first.': 65,
-  'That model is no longer on disk.': 66,
+  'That selection is no longer available to delete.': 66,
   'Could not delete: ${models}': 67,
   'Models Deleted': 68,
   'Deleted ${models}.': 69,
+  'Unused shared files': 94,
 
   'Apps on other devices use this key with the Web UI and API interface address followed by /v1.': 73,
   'Base URL for services on this server': 74,
@@ -92,7 +93,14 @@ const dict = {
 
   // actions/setModel.ts
   '${ram} GB RAM, downloaded': 80,
-  'more than this server has, slower': 86,
+  'more RAM than this server has': 86,
+  'Qwen4-35B-A3B Compact (smallest build)': 87,
+  'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, best quality)': 88,
+  'Qwen4-35B-A3B UD-IQ4_XS (Unsloth GGUF)': 89,
+  'Qwen4-35B-A3B UD-IQ3_XXS (smallest Unsloth GGUF)': 90,
+  'Inkling-2-Mini SQ-20 (best quality)': 91,
+  'Inkling-2-Mini SQ-15': 92,
+  'Inkling-2-Mini SQ-10 (smallest)': 93,
 
   // main.ts
   'The web server in front of Strata is not answering, so the Web UI and the API are unreachable. Restart Strata; if it happens again, check the logs.': 81,

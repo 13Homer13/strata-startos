@@ -1,39 +1,50 @@
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { deleteModel, downloadedModels, formatGB } from '../modelFiles'
+import {
+  deleteModelFiles,
+  DeletionTarget,
+  formatGB,
+  modelFileInventory,
+  unusedSharedFiles,
+} from '../modelFiles'
 import { sdk } from '../sdk'
-import { PresetId, presets } from '../utils'
+import { isPresetId } from '../utils'
 import { presetLabels } from './setModel'
 
 const { InputSpec, Value } = sdk
 
-const isPresetId = (id: string): id is PresetId => id in presets
+const deletionLabel = (id: DeletionTarget) =>
+  id === unusedSharedFiles ? i18n('Unused shared files') : presetLabels[id]
+
+const currentInventory = async () => {
+  const configured = await storeJson.read((s) => s.preset).once()
+  return { configured, ...(await modelFileInventory(configured)) }
+}
 
 const inputSpec = InputSpec.of({
   models: Value.dynamicMultiselect(async () => {
-    const active = await storeJson.read((s) => s.preset).once()
-    const models = await downloadedModels()
+    const { configured, entries } = await currentInventory()
     const values: Record<string, string> = {}
-    for (const { id, bytes, sharedBytes } of models) {
+    for (const { id, bytes, sharedBytes } of entries) {
       values[id] =
-        `${presetLabels[id]} · ${formatGB(bytes)} GB` +
+        `${deletionLabel(id)} · ${formatGB(bytes)} GB` +
         (sharedBytes > 0
           ? ` (${i18n('${shared} GB shared with another size', { shared: formatGB(sharedBytes) })})`
           : '') +
-        (id === active ? ` · ${i18n('in use')}` : '')
+        (id === configured ? ` · ${i18n('in use')}` : '')
     }
     return {
       name: i18n('Models to delete'),
       description:
-        models.length > 0
+        entries.length > 0
           ? i18n(
-              'The model in use cannot be deleted; switch to another one with "Set Model" first. A file shared with another size is freed only when every size using it is deleted.',
+              'The configured model cannot be deleted. Switch to another one with "Set Model" first. Shared files stay while a downloaded or configured model uses them.',
             )
           : i18n('No model is downloaded.'),
       default: [],
       values,
       minLength: 1,
-      disabled: active && active in values ? [active] : false,
+      disabled: configured && configured in values ? [configured] : false,
     }
   }),
 })
@@ -47,7 +58,7 @@ export const deleteModels = sdk.Action.withInput(
       'Free disk space by removing downloaded model sizes you no longer use.',
     ),
     warning: i18n(
-      'The files are deleted permanently. A deleted size is downloaded again (58-84 GB) if you choose it in "Set Model" later.',
+      'The files are deleted permanently. Choosing a deleted model again downloads it on the next start.',
     ),
     allowedStatuses: 'any',
     group: null,
@@ -59,28 +70,33 @@ export const deleteModels = sdk.Action.withInput(
   async ({ effects }) => {},
 
   async ({ effects, input }) => {
-    const active = await storeJson.read((s) => s.preset).once()
-    const onDisk = new Map((await downloadedModels()).map((m) => [m.id, m]))
-    const chosen = input.models.filter(isPresetId)
-    if (chosen.includes(active as PresetId)) {
+    const { configured, entries, ownedBy } = await currentInventory()
+    const available = new Set(entries.map((entry) => entry.id))
+    const chosen = input.models.filter(
+      (id): id is DeletionTarget => id === unusedSharedFiles || isPresetId(id),
+    )
+    if (configured && chosen.includes(configured)) {
       throw new Error(
         i18n(
           'The model in use cannot be deleted. Switch to another one with "Set Model" first.',
         ),
       )
     }
-    if (chosen.length === 0 || chosen.some((id) => !onDisk.has(id))) {
-      throw new Error(i18n('That model is no longer on disk.'))
+    if (chosen.length === 0 || chosen.some((id) => !available.has(id))) {
+      throw new Error(i18n('That selection is no longer available to delete.'))
     }
 
-    for (const id of chosen) await deleteModel(id)
+    const retained = [...ownedBy].filter((id) => !chosen.includes(id))
+    await deleteModelFiles(chosen, retained)
 
-    const left = new Set((await downloadedModels()).map((m) => m.id))
+    const left = new Set(
+      (await currentInventory()).entries.map((entry) => entry.id),
+    )
     const failed = chosen.filter((id) => left.has(id))
     if (failed.length > 0) {
       throw new Error(
         i18n('Could not delete: ${models}', {
-          models: failed.map((id) => presetLabels[id]).join(', '),
+          models: failed.map(deletionLabel).join(', '),
         }),
       )
     }
@@ -88,7 +104,7 @@ export const deleteModels = sdk.Action.withInput(
       version: '1' as const,
       title: i18n('Models Deleted'),
       message: i18n('Deleted ${models}.', {
-        models: chosen.map((id) => presetLabels[id]).join(', '),
+        models: chosen.map(deletionLabel).join(', '),
       }),
       result: null,
     }
