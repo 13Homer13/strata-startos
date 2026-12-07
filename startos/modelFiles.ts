@@ -65,6 +65,14 @@ function countModelsByPath(ids: readonly PresetId[]) {
 
 const possibleOwners = countModelsByPath(ids)
 
+function unusedSharedPaths(owners: ReadonlyMap<string, number>): string[] {
+  const unused: string[] = []
+  for (const [path, count] of possibleOwners) {
+    if (count > 1 && !owners.has(path)) unused.push(path)
+  }
+  return unused
+}
+
 async function readdirSafe(path: string): Promise<string[]> {
   try {
     return await readdir(path)
@@ -170,8 +178,11 @@ async function diskUsage(
   return total
 }
 
-export type DownloadedModel = {
-  id: PresetId
+export const unusedSharedFiles = 'unused-shared-files'
+export type DeletionTarget = PresetId | typeof unusedSharedFiles
+
+type ModelFileEntry = {
+  id: DeletionTarget
   bytes: number
   sharedBytes: number
 }
@@ -191,21 +202,37 @@ async function presentModels(): Promise<PresetId[]> {
   return present
 }
 
-export async function downloadedModels(): Promise<DownloadedModel[]> {
+async function modelFileUsage(
+  paths: readonly string[],
+  owners: ReadonlyMap<string, number>,
+) {
+  const total = { bytes: 0, sharedBytes: 0 }
+  for (const path of paths) {
+    const usage = await diskUsage(sdk.volumes.main.subpath(path))
+    total.bytes += usage.bytes
+    total.sharedBytes +=
+      (owners.get(path) ?? 0) > 1 ? usage.bytes : usage.sharedBytes
+  }
+  return total
+}
+
+/** Shared files stay reclaimable after the last configured user switches away. */
+export async function modelFileInventory(
+  configured: PresetId | null | undefined,
+) {
   const present = await presentModels()
-  const owners = countModelsByPath(present)
-  return Promise.all(
-    present.map(async (id) => {
-      const total = { bytes: 0, sharedBytes: 0 }
-      for (const path of pathsFor(id)) {
-        const usage = await diskUsage(sdk.volumes.main.subpath(path))
-        total.bytes += usage.bytes
-        total.sharedBytes +=
-          (owners.get(path) ?? 0) > 1 ? usage.bytes : usage.sharedBytes
-      }
-      return { id, ...total }
-    }),
+  const ownedBy = new Set(present)
+  if (configured) ownedBy.add(configured)
+  const owners = countModelsByPath([...ownedBy])
+  const entries: ModelFileEntry[] = await Promise.all(
+    present.map(async (id) => ({
+      id,
+      ...(await modelFileUsage(pathsFor(id), owners)),
+    })),
   )
+  const unused = await modelFileUsage(unusedSharedPaths(owners), owners)
+  if (unused.bytes > 0) entries.push({ id: unusedSharedFiles, ...unused })
+  return { entries, ownedBy }
 }
 
 const removePath = (path: string) =>
@@ -213,11 +240,15 @@ const removePath = (path: string) =>
 
 /** Keep shared files used by the configured or a surviving on-disk preset. */
 export async function deleteModelFiles(
-  chosen: readonly PresetId[],
+  chosen: readonly DeletionTarget[],
   retained: readonly PresetId[],
 ): Promise<void> {
-  const paths = new Set(chosen.flatMap(pathsFor))
-  const keep = new Set(retained.flatMap(pathsFor))
+  const keep = countModelsByPath(retained)
+  const paths = new Set(
+    chosen.flatMap((id) =>
+      id === unusedSharedFiles ? unusedSharedPaths(keep) : pathsFor(id),
+    ),
+  )
   for (const path of paths) {
     if (possibleOwners.get(path) === 1) await removePath(path)
   }

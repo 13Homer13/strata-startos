@@ -40,3 +40,5 @@ Take the highest version that `ghcr.io/niko1221/strata` actually lists (the imag
 6. `make`, then install and confirm a model still starts and answers on `/v1`. When the model layout changes, download
    two builds that share files, switch to a model in another family, and delete the two builds one at a time. Check
    that per-build files go with their build and that shared files survive the first deletion but not the last.
+   Also check the stopped service: select an undownloaded sibling, delete its last downloaded sibling, then select a
+   model in another family. The shared files must become selectable as **Unused shared files**.

@@ -78,7 +78,8 @@ Inkling-2-Mini weights take about 11–36 GB before extras. Setup writes another
 for its prepared `trunk40` GGUF, alongside the pack and shared drafter files. Switching sizes accumulates them
 until **Delete Models** removes one. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
 Inkling's shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
-and run settings. It keeps known shared files until no downloaded or configured build uses them.
+and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
+leaves any of those files without a build, the action lists them as **Unused shared files**.
 
 ## File Models
 

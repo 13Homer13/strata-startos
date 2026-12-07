@@ -113,7 +113,8 @@ Qwen4 selected, changing only Images saves your preference for other models with
 haven't used before is downloaded on the next start. Settings you saved in the Web UI's **Model settings** card are kept.
 
 Each size stays on disk. To free space, run **Delete Models** and pick the sizes you no longer use; the configured
-size can't be deleted. Files those sizes share with another downloaded or configured size remain on disk.
+size can't be deleted. Files those sizes share with another downloaded or configured size remain on disk. If
+switching models leaves them unused, select **Unused shared files** in **Delete Models** to reclaim the space.
 
 ## Changing the API key or password
 
