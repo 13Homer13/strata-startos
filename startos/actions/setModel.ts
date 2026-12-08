@@ -5,6 +5,7 @@ import { sdk } from '../sdk'
 import {
   contexts,
   isPresetId,
+  minRamFraction,
   PresetId,
   presets,
   systemMemoryGB,
@@ -22,7 +23,16 @@ export const presetLabels: Record<PresetId, string> = {
   'swift-iq3_xxs': i18n('Swift 1.5 IQ3_XXS (shorter thinking)'),
   'qwen4-compact': i18n('Qwen4-35B-A3B Compact (smallest build)'),
   'qwen4-ud-q4_k_xl': i18n(
-    'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, best quality)',
+    'Qwen4-35B-A3B UD-Q4_K_XL (Unsloth GGUF, the default pick)',
+  ),
+  'qwen4-ud-q5_k_xl': i18n(
+    'Qwen4-35B-A3B UD-Q5_K_XL (Unsloth GGUF, higher quality)',
+  ),
+  'qwen4-ud-q6_k_xl': i18n(
+    'Qwen4-35B-A3B UD-Q6_K_XL (Unsloth GGUF, near-lossless)',
+  ),
+  'qwen4-ud-q8_k_xl': i18n(
+    'Qwen4-35B-A3B UD-Q8_K_XL (Unsloth GGUF, highest quality)',
   ),
   'qwen4-ud-iq4_xs': i18n('Qwen4-35B-A3B UD-IQ4_XS (Unsloth GGUF)'),
   'qwen4-ud-iq3_xxs': i18n('Qwen4-35B-A3B UD-IQ3_XXS (smallest Unsloth GGUF)'),
@@ -32,10 +42,20 @@ export const presetLabels: Record<PresetId, string> = {
 }
 
 const inputSpec = InputSpec.of({
-  preset: Value.dynamicSelect(async () => {
+  preset: Value.dynamicSelect(async ({ effects }) => {
     const ramGB = await systemMemoryGB()
     const ids = Object.keys(presets) as PresetId[]
+    const saved = await storeJson.read((s) => s.preset).const(effects)
     const fits = (id: PresetId) => ramGB === 0 || ramGB >= presets[id].ramGB
+    // A size this far under the server's RAM is greyed out: it would only be
+    // read from disk, or fail to load. The size in use stays selectable, so a
+    // server that lost memory is never locked out of its own model.
+    const tooSmall = (id: PresetId) =>
+      ramGB > 0 && ramGB < minRamFraction * presets[id].ramGB
+    const disabled = ids.filter((id) => tooSmall(id) && id !== saved)
+    // Never grey out the whole list, whatever the memory reads as.
+    if (disabled.length === ids.length) disabled.length = 0
+    const ordered = [...ids.filter(fits), ...ids.filter((id) => !fits(id))]
     const label = async (id: PresetId) => {
       const preset = presets[id]
       const ram = preset.ramGB
@@ -48,33 +68,41 @@ const inputSpec = InputSpec.of({
           })
       return `${presetLabels[id]} · ${size}${fits(id) ? '' : ` (${i18n('more RAM than this server has')})`}`
     }
+    // The default stays a size this server can run; failing that, the first one
+    // on the list that is not greyed out.
+    const preferred = (['iq2_xs', 'coder'] as const).find(
+      (id) => fits(id) && !disabled.includes(id),
+    )
     return {
       name: i18n('Model'),
       description: i18n(
-        'A model may run more slowly from disk when RAM is low. If it does not load, try a smaller model or a shorter context. Download sizes exclude extra files and preparation space.',
+        'A model may run more slowly from disk when RAM is low. Sizes this server has far too little RAM for are greyed out. If a model does not load, try a smaller model or a shorter context. Download sizes exclude extra files and preparation space.',
       ),
-      default: fits('iq2_xs') ? 'iq2_xs' : 'coder',
+      default:
+        preferred ?? ordered.find((id) => !disabled.includes(id)) ?? null,
+      disabled,
       values: Object.fromEntries(
-        await Promise.all(ids.map(async (id) => [id, await label(id)])),
+        await Promise.all(ordered.map(async (id) => [id, await label(id)])),
       ),
     }
   }),
   context: Value.select({
     name: i18n('Context'),
     description: i18n(
-      'How much text the model keeps in mind at once. Coding agents such as opencode need 128K. Longer contexts use more memory.',
+      'How much text the model keeps in mind at once. Coding agents such as opencode need 128K. Longer contexts use more memory, and 256K needs much more again.',
     ),
     default: '32768',
     values: {
       '32768': '32K',
       '65536': '64K',
       '131072': '128K',
+      '262144': i18n('256K (needs much more memory)'),
     } satisfies Record<(typeof contexts)[number], string>,
   }),
   vision: Value.select({
     name: i18n('Images'),
     description: i18n(
-      'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4-35B-A3B cannot read pictures yet, so this is ignored for it.',
+      'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4 keeps a 0.9 GB picture reader beside the model, which Strata fetches the first time you switch this on.',
     ),
     default: 'no',
     values: {

@@ -26,10 +26,12 @@ Any model name works.
 3. Run **Set Model**. The sizes of Qwen3.8-Flash-Next trade speed for quality; if you're not sure, take **IQ2_XS**
    with images off. **Swift 1.5** thinks for less time before it answers. The **Coder** fits 32 GB of RAM and is good
    at code, but weaker at everything else. Pick the context by what you'll use it for: 32K is enough for chatting, but
-   coding agents such as opencode need **128K** (their instructions alone take about 10K tokens).
+   coding agents such as opencode need **128K** (their instructions alone take about 10K tokens). 256K is there for
+   very long sessions and needs much more memory.
    **Qwen4-35B-A3B** (Compact or an Unsloth GGUF build) and **Inkling-2-Mini** (SQ-20, SQ-15, SQ-10) are also on
-   the list. Images are off for Qwen4. Compact is designed for a 12–16 GB graphics card. If a model does not load,
-   try a smaller model or shorter context.
+   the list. Sizes this server has far too little RAM for are greyed out; the rest you can still pick, and a model
+   that does not fit runs more slowly from disk. Compact is designed for a 12–16 GB graphics
+   card. If a model does not load, try a smaller model or shorter context.
 4. Start Strata. The first start downloads the weights (roughly 11–84 GB, plus any extra files) and prepares the
    model, which can take hours. The
    **Strata API** check shows how much is downloaded, then that the model is being prepared, then that it is loading.
@@ -84,7 +86,7 @@ Add a provider to `~/.config/opencode/opencode.json`:
 }
 ```
 
-Set `context` to exactly the context you chose in **Set Model** (32768, 65536 or 131072): opencode shortens the
+Set `context` to exactly the context you chose in **Set Model** (32768, 65536, 131072 or 262144): opencode shortens the
 conversation before it reaches that limit. If it is larger than Strata's, a long session fails with "prompt plus max
 tokens exceeds the context". opencode sends its instructions and tool list with every message, so even "Hi" uses
 about 10K tokens, which is why 128K is the context to pick for it.
@@ -108,8 +110,7 @@ Set `ANTHROPIC_BASE_URL` to the interface address without `/v1`, and `ANTHROPIC_
 
 ## Changing the model
 
-Run **Set Model** again. Strata restarts if you change the model, its context or a supported image setting. With
-Qwen4 selected, changing only Images saves your preference for other models without restarting Strata. A size you
+Run **Set Model** again. Strata restarts if you change the model, its context or the image setting. A size you
 haven't used before is downloaded on the next start. Settings you saved in the Web UI's **Model settings** card are kept.
 
 Each size stays on disk. To free space, run **Delete Models** and pick the sizes you no longer use; the configured

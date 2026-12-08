@@ -142,15 +142,11 @@ const notReadyPage = () => `<!doctype html>
 export const main = sdk.setupMain(async ({ effects }) => {
   const apiKey = await credentialsJson.read((c) => c.apiKey).const(effects)
   // A new UI password must not restart (and reload) the model.
-  // Changing only Images must not restart Qwen4.
   const store = await storeJson
     .read((s) => ({
       preset: s.preset,
       context: s.context,
-      vision:
-        s.preset && presets[s.preset].family === 'qwen4-35b-a3b'
-          ? 'off'
-          : (visionValues[s.vision] ?? 'off'),
+      vision: visionValues[s.vision] ?? 'off',
     }))
     .const(effects)
   // Read once: a new password reaches nginx below without a restart.
