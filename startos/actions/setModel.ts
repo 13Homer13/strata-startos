@@ -47,13 +47,12 @@ const inputSpec = InputSpec.of({
     const ids = Object.keys(presets) as PresetId[]
     const saved = await storeJson.read((s) => s.preset).const(effects)
     const fits = (id: PresetId) => ramGB === 0 || ramGB >= presets[id].ramGB
-    // A size this far under the server's RAM is greyed out: it would only be
-    // read from disk, or fail to load. The size in use stays selectable, so a
-    // server that lost memory is never locked out of its own model.
-    const tooSmall = (id: PresetId) =>
-      ramGB > 0 && ramGB < minRamFraction * presets[id].ramGB
-    const disabled = ids.filter((id) => tooSmall(id) && id !== saved)
-    // Never grey out the whole list, whatever the memory reads as.
+    // The saved preset stays selectable after a drop in server RAM.
+    const disabled = ids.filter(
+      (id) =>
+        id !== saved && ramGB > 0 && ramGB < minRamFraction * presets[id].ramGB,
+    )
+    // At least one preset stays selectable before the first configuration.
     if (disabled.length === ids.length) disabled.length = 0
     const ordered = [...ids.filter(fits), ...ids.filter((id) => !fits(id))]
     const label = async (id: PresetId) => {
@@ -68,11 +67,7 @@ const inputSpec = InputSpec.of({
           })
       return `${presetLabels[id]} · ${size}${fits(id) ? '' : ` (${i18n('more RAM than this server has')})`}`
     }
-    // The default stays a size this server can run; failing that, the first one
-    // on the list that is not greyed out.
-    const preferred = (['iq2_xs', 'coder'] as const).find(
-      (id) => fits(id) && !disabled.includes(id),
-    )
+    const preferred = (['iq2_xs', 'coder'] as const).find(fits)
     return {
       name: i18n('Model'),
       description: i18n(
@@ -102,7 +97,7 @@ const inputSpec = InputSpec.of({
   vision: Value.select({
     name: i18n('Images'),
     description: i18n(
-      'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4 keeps a 0.9 GB picture reader beside the model, which Strata fetches the first time you switch this on.',
+      'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4 GGUF always downloads a 0.9 GB picture reader and uses the CPU for either On setting. Qwen4 Compact does not read pictures.',
     ),
     default: 'no',
     values: {

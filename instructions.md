@@ -110,8 +110,10 @@ Set `ANTHROPIC_BASE_URL` to the interface address without `/v1`, and `ANTHROPIC_
 
 ## Changing the model
 
-Run **Set Model** again. Strata restarts if you change the model, its context or the image setting. A size you
-haven't used before is downloaded on the next start. Settings you saved in the Web UI's **Model settings** card are kept.
+Run **Set Model** again. Strata restarts if you change the model, its context or how it reads images. Qwen4 GGUF
+reads pictures on the CPU with either On setting; Compact cannot read pictures. Your image preference is kept for
+other models. A size you haven't used before is downloaded on the next start. Settings you saved in the Web UI's
+**Model settings** card are kept.
 
 Each size stays on disk. To free space, run **Delete Models** and pick the sizes you no longer use; the configured
 size can't be deleted. Files those sizes share with another downloaded or configured size remain on disk. If

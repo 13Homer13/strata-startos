@@ -9,7 +9,9 @@ import {
   apiPort,
   configFile,
   installDir,
+  PresetId,
   presets,
+  qwen4StrataTiers,
   strataPort,
   uiRealm,
   uiUsername,
@@ -106,12 +108,20 @@ server {
 }
 `
 
-// Set Model's choices as the image's VISION values: "On (GPU)" is the GPU
-// reader on any card, where upstream's plain "on" picks the CPU under 24 GB.
 const visionValues: Record<string, string> = {
   no: 'off',
   yes: 'gpu',
   cpu: 'cpu',
+}
+
+// On CUDA, a Qwen4 `.strata` tier reads no pictures and a Qwen4 GGUF build reads
+// them on the CPU, so neither gets the GPU reader the form offers.
+const effectiveVision = (presetId: PresetId | null, vision: string) => {
+  const requested = visionValues[vision] ?? 'off'
+  const strataTier = presetId !== null && qwen4StrataTiers.includes(presetId)
+  if (requested === 'off' || strataTier) return 'off'
+  if (presetId && presets[presetId].family === 'qwen4-35b-a3b') return 'cpu'
+  return requested
 }
 
 // /health answers without a key as soon as the server listens, which is before
@@ -146,7 +156,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
     .read((s) => ({
       preset: s.preset,
       context: s.context,
-      vision: visionValues[s.vision] ?? 'off',
+      vision: effectiveVision(s.preset, s.vision),
     }))
     .const(effects)
   // Read once: a new password reaches nginx below without a restart.

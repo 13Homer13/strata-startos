@@ -32,7 +32,7 @@ const dict = {
   Context: 28,
   'How much text the model keeps in mind at once. Coding agents such as opencode need 128K. Longer contexts use more memory, and 256K needs much more again.': 29,
   Images: 30,
-  'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4 keeps a 0.9 GB picture reader beside the model, which Strata fetches the first time you switch this on.': 31,
+  'Let the model read pictures. On the GPU it needs more video memory; on the CPU it is slower but uses none. Qwen4 GGUF always downloads a 0.9 GB picture reader and uses the CPU for either On setting. Qwen4 Compact does not read pictures.': 31,
   Off: 32,
   'On (GPU)': 33,
   'On (CPU)': 34,
