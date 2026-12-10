@@ -74,9 +74,11 @@ failed), the entrypoint stops with "There are model files in …" rather than do
 sets neither `MODEL_PATH` nor `ALLOW_DOWNLOAD`, so move them into `Strata-data/models/<tag>/` with `package attach`.
 
 Each Qwen3.8, Swift or Coder size uses roughly 60–85 GB on `main` (download plus prepared pack). Qwen4 and
-Inkling-2-Mini weights take about 11–36 GB before extras. Setup writes another 17–24 GB per Qwen4 Unsloth build
-for its prepared `trunk40` GGUF, alongside the pack and shared drafter files. Switching sizes accumulates them
-until **Delete Models** removes one. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
+Inkling-2-Mini weights take about 10–62 GB before extras. Setup writes another 17–39 GB per Qwen4 Unsloth build
+for its prepared `trunk40` GGUF, alongside the pack and shared drafter files, and 0.2.28 fetches a 0.9 GB picture
+reader (`mmproj-BF16.gguf`) with every one of them whatever the Images setting says. Compact also downloads its own
+unused picture reader (`Qwen4-35B-A3B-Vision.strata`). Switching sizes accumulates files until **Delete Models**
+removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
 Inkling's shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
 and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
 leaves any of those files without a build, the action lists them as **Unused shared files**.
@@ -169,12 +171,15 @@ Four actions, all safe to run in any state.
   below it, the interface's bridge Base URL (`http://10.0.3.1:<port>/v1`) for Open WebUI and other services on the
   same server. With no key yet (the install task), the field opens with a freshly generated key, so Submit sets it.
 - **Set Model** — chooses the model (Qwen3.8-Flash-Next, Swift, Coder, Qwen4-35B-A3B and Inkling-2-Mini), context
-  (32K/64K/128K) and image support. When upstream's RAM figure exceeds this server's `MemTotal`, the choice is
-  marked but remains selectable. A model may load more slowly from disk or fail to load, depending on the context
-  and available memory. A size whose shards all carry setup's `.done` mark (Qwen4 and Inkling: whose required
-  weights are whole at their pinned size) is labelled "downloaded"; otherwise the action shows an estimated weight
-  download. A change to the selected model or its effective settings restarts Strata. Changing Images on Qwen4
-  saves the preference for other models without restarting. Old sizes stay on disk.
+  (32K/64K/128K/256K) and image support. Sizes that fit this server's `MemTotal` are listed first. One whose RAM
+  figure exceeds `MemTotal` divided by `minRamFraction` (0.7) — about 1.4 times `MemTotal` — is greyed out and cannot
+  be chosen; one that merely exceeds `MemTotal` is marked "more RAM than this server has" but stays selectable, and
+  so does the size already in use, so a server that lost memory is never locked out of its own model. A model may
+  load more slowly from disk or fail to load, depending on the context and available memory. A size whose shards all
+  carry setup's `.done` mark (Qwen4 and Inkling: whose required weights are whole at their pinned size) is labelled
+  "downloaded"; otherwise the action shows an estimated weight download. Qwen4 GGUF reads images on the CPU with
+  either On setting; Compact ignores Images but saves the preference for other models. A change to the selected model
+  or its effective settings restarts Strata. Old sizes stay on disk.
 - **Set Web UI Password** — generates a 32-character password, writes `uiPassword` to `store.json`, and returns the
   username `admin` and the password (masked, copyable). Rotating it rewrites nginx's password file without
   restarting Strata.
@@ -239,8 +244,8 @@ prepares the model again before it answers.
 2. Multi-GPU options (`GPU`/`GPUS`, `GPU_ROLES`), KV precision (`KV`), `PARALLEL`, tuning (`TUNE`, left at `skip`) and
    `STRATA_SET` engine settings are not exposed.
 3. The Gyro and NVFP4 models, Qwen4's Balanced and Ultra builds, Inkling-2-Mini's two GGUF builds, Hy4-Flash GGUF
-   and Ling-3.2-Air are not offered. The package runs Qwen4 with pictures off. Upstream sizes Compact for a 12–16 GB
-   card. On a server with more RAM, setup can choose the 21.8 GB PLE table instead of the 11.5 GB table.
+   and Ling-3.2-Air are not offered. Upstream sizes Compact for a 12–16 GB card. On a server with more RAM, setup can
+   choose the 21.8 GB PLE table instead of the 11.5 GB table.
 4. Upstream's MCP server (`tools/strata_mcp.py`) is not run.
 5. On one card upstream's default drafter is DFlash2, which answers one request at a time. `PARALLEL` isn't exposed, so
    apps sending requests together queue.

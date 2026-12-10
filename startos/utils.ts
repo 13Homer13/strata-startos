@@ -28,17 +28,36 @@ const qwen4Ple = {
   'Qwen4-35B-A3B-PLE-Q4.gguf': 11_520_226_288,
   'Qwen4-35B-A3B-PLE-Q8_0.gguf': 21_760_423_792,
 }
-const qwen4Shard2 = {
-  'Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf': 11_520_258_240,
-}
-const qwen4Gguf = (model: string, shard1Bytes: number) => ({
+// Shard 2 is the PLE table, named after the quant that first shipped it rather
+// than after the one using it: UD-Q6_K_XL and UD-Q8_K_XL share the Q8_0 table.
+const qwen4Shard2 = [
+  'Qwen4-35B-A3B-UD-Q4_K_XL-00002-of-00002.gguf',
+  11_520_258_240,
+] as const
+const qwen4Shard2Q5 = [
+  'Qwen4-35B-A3B-UD-Q5_K_XL-00002-of-00002.gguf',
+  15_360_344_256,
+] as const
+const qwen4Shard2Q8 = [
+  'Qwen4-35B-A3B-UD-Q6_K_XL-00002-of-00002.gguf',
+  21_760_487_616,
+] as const
+const qwen4Gguf = (
+  model: string,
+  shard1Bytes: number,
+  [shard2Name, shard2Bytes]: readonly [string, number] = qwen4Shard2,
+) => ({
   family: 'qwen4-35b-a3b' as const,
   model,
+  ramGB: Math.ceil((shard1Bytes + shard2Bytes) / 1e9),
   namedFiles: {
     weights: [
       { [`Qwen4-35B-A3B-${model}-00001-of-00002.gguf`]: shard1Bytes },
-      qwen4Shard2,
+      { [shard2Name]: shard2Bytes },
     ],
+    // 0.2.28 fetches the picture reader with every GGUF build, whatever the
+    // Images setting says, so Delete Models has to account for it.
+    sidecars: ['mmproj-BF16.gguf'],
     prepared: [
       model === 'UD-Q4_K_XL' ? 'trunk40.gguf' : `trunk40-${model}.gguf`,
       'expert-profile-40x256.bin',
@@ -77,21 +96,15 @@ export const presets = {
     ramGB: 24,
     namedFiles: {
       weights: [{ 'Qwen4-35B-A3B-Compact.strata': 11_489_329_152 }, qwen4Ple],
-      sidecars: ['Qwen4-35B-A3B-MTP.strata'],
+      sidecars: ['Qwen4-35B-A3B-MTP.strata', 'Qwen4-35B-A3B-Vision.strata'],
     },
   },
-  'qwen4-ud-q4_k_xl': {
-    ...qwen4Gguf('UD-Q4_K_XL', 24_719_106_144),
-    ramGB: 37,
-  },
-  'qwen4-ud-iq4_xs': {
-    ...qwen4Gguf('UD-IQ4_XS', 20_516_282_464),
-    ramGB: 33,
-  },
-  'qwen4-ud-iq3_xxs': {
-    ...qwen4Gguf('UD-IQ3_XXS', 17_214_963_808),
-    ramGB: 29,
-  },
+  'qwen4-ud-q4_k_xl': qwen4Gguf('UD-Q4_K_XL', 24_719_106_144),
+  'qwen4-ud-q5_k_xl': qwen4Gguf('UD-Q5_K_XL', 27_838_636_640, qwen4Shard2Q5),
+  'qwen4-ud-q6_k_xl': qwen4Gguf('UD-Q6_K_XL', 30_450_999_392, qwen4Shard2Q8),
+  'qwen4-ud-q8_k_xl': qwen4Gguf('UD-Q8_K_XL', 40_530_169_952, qwen4Shard2Q8),
+  'qwen4-ud-iq4_xs': qwen4Gguf('UD-IQ4_XS', 20_516_282_464),
+  'qwen4-ud-iq3_xxs': qwen4Gguf('UD-IQ3_XXS', 17_214_963_808),
   'inkling-sq-20': {
     family: 'inkling-2-mini',
     model: 'SQ-20',
@@ -117,7 +130,21 @@ export type PresetId = keyof typeof presets
 export const isPresetId = (id: string): id is PresetId =>
   Object.hasOwn(presets, id)
 
-export const contexts = ['32768', '65536', '131072'] as const
+// The Qwen4 sizes that are Strata's own `.strata` quantization — upstream's
+// `qwen4_family.BUILDS`, not its `GGUF_BUILDS`. On CUDA the engine reads no
+// pictures for any of them, so they are text-only whatever Images says; add a
+// size here when a bump offers another tier.
+export const qwen4StrataTiers: readonly PresetId[] = ['qwen4-compact']
+
+// The image offers Qwen4 GGUF builds up to 1M, the length the model was trained
+// at, so no context here needs rope scaling; a longer one only costs the K/V
+// cache of the full-attention layers, which grows with it.
+export const contexts = ['32768', '65536', '131072', '262144'] as const
+
+// Set Model greys out a preset whose RAM figure is more than 1/minRamFraction
+// times what this server has: it would only be read from disk, or fail to load.
+// Inside that margin the preset stays offered, labelled instead.
+export const minRamFraction = 0.7
 
 // The image's layout in the main volume (/data): `strata launch --data-dir`
 // holds the model files, STRATA_INSTALL_DIR the run settings.
