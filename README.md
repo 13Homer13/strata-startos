@@ -172,14 +172,14 @@ Four actions, all safe to run in any state.
   same server. With no key yet (the install task), the field opens with a freshly generated key, so Submit sets it.
 - **Set Model** — chooses the model (Qwen3.8-Flash-Next, Swift, Coder, Qwen4-35B-A3B and Inkling-2-Mini), context
   (32K/64K/128K/256K) and image support. Sizes that fit this server's `MemTotal` are listed first. One whose RAM
-  figure is more than `minRamFraction` (0.7) times `MemTotal` is greyed out and cannot be chosen; one that merely
-  exceeds it is marked "more RAM than this server has" but stays selectable, and so does the size already in use, so
-  a server that lost memory is never locked out of its own model. A model may load more slowly from disk or fail to
-  load, depending on the context and available memory. A size whose shards all carry setup's `.done` mark (Qwen4 and
-  Inkling: whose required weights are whole at their pinned size) is labelled "downloaded"; otherwise the action
-  shows an estimated weight download. Qwen4 GGUF reads images on the CPU with either On setting; Compact ignores
-  Images but saves the preference for other models. A change to the selected model or its effective settings restarts
-  Strata. Old sizes stay on disk.
+  figure exceeds `MemTotal` divided by `minRamFraction` (0.7) — about 1.4 times `MemTotal` — is greyed out and cannot
+  be chosen; one that merely exceeds `MemTotal` is marked "more RAM than this server has" but stays selectable, and
+  so does the size already in use, so a server that lost memory is never locked out of its own model. A model may
+  load more slowly from disk or fail to load, depending on the context and available memory. A size whose shards all
+  carry setup's `.done` mark (Qwen4 and Inkling: whose required weights are whole at their pinned size) is labelled
+  "downloaded"; otherwise the action shows an estimated weight download. Qwen4 GGUF reads images on the CPU with
+  either On setting; Compact ignores Images but saves the preference for other models. A change to the selected model
+  or its effective settings restarts Strata. Old sizes stay on disk.
 - **Set Web UI Password** — generates a 32-character password, writes `uiPassword` to `store.json`, and returns the
   username `admin` and the password (masked, copyable). Rotating it rewrites nginx's password file without
   restarting Strata.
