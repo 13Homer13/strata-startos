@@ -110,6 +110,21 @@ const dict = {
   'The web server in front of Strata is not answering, so the Web UI and the API are unreachable. Restart Strata; if it happens again, check the logs.': 81,
   'Web UI': 82,
   'Waiting for the Strata API': 83,
+
+  // actions/modelStorage.ts, modelFiles.ts
+  'Model Storage': 99,
+  'Choose where Strata keeps its model files: on this server, or on a shared volume such as an attached drive.': 100,
+  'A new location restarts Strata, which downloads the chosen model there if it is missing. Models already downloaded are not moved; remove old ones with "Delete Models".': 101,
+  Location: 102,
+  'A shared volume appears here once you give Strata access to it under Shared Volumes in StartOS. Strata needs read/write access.': 103,
+  'This server': 104,
+  'Shared volume: ${volume}': 105,
+  'Shared volume: ${volume} (network, loads slowly)': 106,
+  'Strata needs read/write access to that shared volume. Change its access under Shared Volumes in StartOS, then run this action again.': 107,
+  'Strata no longer has access to the shared volume that holds its models. Give it access under Shared Volumes in StartOS, or run "Model Storage" to choose another place.': 108,
+  'Strata has read-only access to ${volume}, which holds its models. Change the access to read/write in StartOS, or run "Model Storage" to choose another place.': 109,
+  'The shared volume ${volume}, which holds the models, is not available. Reconnect it, then restart Strata if it does not start by itself.': 110,
+  'Old model files on this server': 111,
 } as const
 
 /**

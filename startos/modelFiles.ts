@@ -1,20 +1,103 @@
+import { T } from '@start9labs/start-sdk'
 import type { Stats } from 'node:fs'
-import { lstat, readdir, rm, stat } from 'node:fs/promises'
+import { lstat, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { i18n } from './i18n'
 import { sdk } from './sdk'
 import {
   configFile,
   dataDir,
   installDir,
+  modelsDir,
   modelShards,
   modelTag,
   Preset,
   PresetId,
   presets,
+  volumeFolder,
 } from './utils'
 
+/** The models directory when the models are on this server. */
+export const serverModels = sdk.volumes.main.subpath(modelsDir)
+
+/** A models directory that holds nothing, for when the real one is offline. */
+export const noModels = '/nonexistent'
+
+// Only the model files follow Model Storage. Packs, run settings and the
+// engine's saved conversations stay on main.
+const resolvePath = (path: string, models: string) =>
+  path.startsWith(`${modelsDir}/`)
+    ? join(models, path.slice(modelsDir.length + 1))
+    : sdk.volumes.main.subpath(path)
+
+/** The shared volume that holds the models cannot be used; the message says why. */
+export class ModelStorageError extends Error {}
+
+const offline = (volume: string) =>
+  new ModelStorageError(
+    i18n(
+      'The shared volume ${volume}, which holds the models, is not available. Reconnect it, then restart Strata if it does not start by itself.',
+      { volume },
+    ),
+  )
+
+/** The grant for the chosen volume, or a ModelStorageError. */
+export function requireModelVolume(
+  grants: readonly T.GrantedSharedVolume[],
+  id: string,
+) {
+  const grant = grants.find((g) => g.id === id)
+  if (!grant) {
+    throw new ModelStorageError(
+      i18n(
+        'Strata no longer has access to the shared volume that holds its models. Give it access under Shared Volumes in StartOS, or run "Model Storage" to choose another place.',
+      ),
+    )
+  }
+  if (grant.readonly) {
+    throw new ModelStorageError(
+      i18n(
+        'Strata has read-only access to ${volume}, which holds its models. Change the access to read/write in StartOS, or run "Model Storage" to choose another place.',
+        { volume: grant.name },
+      ),
+    )
+  }
+  if (grant.availability === 'unavailable') throw offline(grant.name)
+  return grant
+}
+
+/** Run fn on the models directory, mounting the chosen shared volume for it. */
+export async function withModels<R>(
+  effects: T.Effects,
+  volumeId: string | null | undefined,
+  fn: (models: string) => Promise<R>,
+): Promise<R> {
+  if (!volumeId) return fn(serverModels)
+  const grant = requireModelVolume(
+    await sdk.getSharedVolumes(effects).once(),
+    volumeId,
+  )
+  return sdk.SubContainer.withTemp(
+    effects,
+    { imageId: 'nginx' },
+    null,
+    'model-storage',
+    async (sub) => {
+      const mountpoint = '/mnt/models'
+      const outcome = await sub.tryMountSharedVolume({
+        id: grant.id,
+        mountpoint,
+        subpath: null,
+        readonly: false,
+      })
+      if (outcome.kind === 'unavailable') throw offline(grant.name)
+      return fn(sub.subpath(`${mountpoint}/${volumeFolder}`))
+    },
+  )
+}
+
 const modelDirectory = (preset: Preset) =>
-  `${dataDir}/models/${preset.namedFiles ? preset.family : modelTag(preset)}`
+  `${modelsDir}/${preset.namedFiles ? preset.family : modelTag(preset)}`
 
 const downloadSuffixes = [
   '',
@@ -145,8 +228,9 @@ async function weightGroupProgress(
 /** Model weights on disk, excluding auxiliary downloads and prepared files. */
 export async function downloadProgress(
   preset: Preset,
+  models: string,
 ): Promise<DownloadProgress> {
-  const dir = sdk.volumes.main.subpath(modelDirectory(preset))
+  const dir = resolvePath(modelDirectory(preset), models)
   if (!preset.namedFiles) return shardProgress(dir, preset.downloadGB * 1e9)
   const total = { bytes: 0, totalBytes: 0, done: true }
   for (const group of preset.namedFiles.weights) {
@@ -156,6 +240,20 @@ export async function downloadProgress(
     total.done &&= file.done
   }
   return total
+}
+
+/**
+ * Whether every weight file is there and whole, whatever its pinned size: run
+ * settings outlive a change of Model Storage, the files they name do not.
+ */
+export async function hasWeights(preset: Preset, models: string) {
+  const names = await readdirSafe(resolvePath(modelDirectory(preset), models))
+  const whole = names.filter((n) => !names.includes(`${n}.part`))
+  return preset.namedFiles
+    ? preset.namedFiles.weights.every((group) =>
+        Object.keys(group).some((n) => whole.includes(n)),
+      )
+    : whole.filter((n) => n.endsWith('.gguf')).length >= modelShards
 }
 
 // Files with more than one link (shard 2, which setup.py hard-links between
@@ -179,7 +277,11 @@ async function diskUsage(
 }
 
 export const unusedSharedFiles = 'unused-shared-files'
-export type DeletionTarget = PresetId | typeof unusedSharedFiles
+export const serverCopy = 'server-copy'
+export type DeletionTarget =
+  | PresetId
+  | typeof unusedSharedFiles
+  | typeof serverCopy
 
 type ModelFileEntry = {
   id: DeletionTarget
@@ -188,12 +290,12 @@ type ModelFileEntry = {
 }
 
 // Shared files alone do not make another build appear on disk.
-async function presentModels(): Promise<PresetId[]> {
+async function presentModels(models: string): Promise<PresetId[]> {
   const present: PresetId[] = []
   for (const id of ids) {
     for (const path of pathsFor(id)) {
       if (possibleOwners.get(path) !== 1) continue
-      if (await statIfPresent(sdk.volumes.main.subpath(path))) {
+      if (await statIfPresent(resolvePath(path, models))) {
         present.push(id)
         break
       }
@@ -205,10 +307,11 @@ async function presentModels(): Promise<PresetId[]> {
 async function modelFileUsage(
   paths: readonly string[],
   owners: ReadonlyMap<string, number>,
+  models: string,
 ) {
   const total = { bytes: 0, sharedBytes: 0 }
   for (const path of paths) {
-    const usage = await diskUsage(sdk.volumes.main.subpath(path))
+    const usage = await diskUsage(resolvePath(path, models))
     total.bytes += usage.bytes
     total.sharedBytes +=
       (owners.get(path) ?? 0) > 1 ? usage.bytes : usage.sharedBytes
@@ -219,34 +322,73 @@ async function modelFileUsage(
 /** Shared files stay reclaimable after the last configured user switches away. */
 export async function modelFileInventory(
   configured: PresetId | null | undefined,
+  models: string,
 ) {
-  const present = await presentModels()
+  const present = await presentModels(models)
   const ownedBy = new Set(present)
   if (configured) ownedBy.add(configured)
   const owners = countModelsByPath([...ownedBy])
   const entries: ModelFileEntry[] = await Promise.all(
     present.map(async (id) => ({
       id,
-      ...(await modelFileUsage(pathsFor(id), owners)),
+      ...(await modelFileUsage(pathsFor(id), owners, models)),
     })),
   )
-  const unused = await modelFileUsage(unusedSharedPaths(owners), owners)
+  const unused = await modelFileUsage(unusedSharedPaths(owners), owners, models)
   if (unused.bytes > 0) entries.push({ id: unusedSharedFiles, ...unused })
+  if (models !== serverModels) {
+    const bytes = await bytesOnce(serverModels)
+    if (bytes > 0) entries.push({ id: serverCopy, bytes, sharedBytes: 0 })
+  }
   return { entries, ownedBy }
 }
 
-const removePath = (path: string) =>
-  rm(sdk.volumes.main.subpath(path), { recursive: true, force: true })
+// What deleting a whole tree frees: a hard-linked file counts once.
+async function bytesOnce(path: string, seen = new Set<number>()) {
+  const info = await statIfPresent(path)
+  if (!info || seen.has(info.ino)) return 0
+  seen.add(info.ino)
+  if (!info.isDirectory()) return allocatedBytes(info)
+  let bytes = 0
+  for (const child of await readdirSafe(path)) {
+    bytes += await bytesOnce(join(path, child), seen)
+  }
+  return bytes
+}
+
+async function removeServerCopy() {
+  // Never follow a mount into the shared volume.
+  const mounts = (await readFile('/proc/self/mountinfo', 'utf8'))
+    .split('\n')
+    .map((line) => line.split(' ')[4])
+  if (
+    mounts.some((m) => m === serverModels || m?.startsWith(`${serverModels}/`))
+  )
+    throw new Error(`${serverModels} is a mount point`)
+  for (const child of await readdirSafe(serverModels)) {
+    await rm(join(serverModels, child), { recursive: true, force: true })
+  }
+}
 
 /** Keep shared files used by the configured or a surviving on-disk preset. */
 export async function deleteModelFiles(
   chosen: readonly DeletionTarget[],
   retained: readonly PresetId[],
+  models: string,
 ): Promise<void> {
+  const removePath = (path: string) =>
+    rm(resolvePath(path, models), { recursive: true, force: true })
+  if (chosen.includes(serverCopy) && models !== serverModels) {
+    await removeServerCopy()
+  }
   const keep = countModelsByPath(retained)
   const paths = new Set(
     chosen.flatMap((id) =>
-      id === unusedSharedFiles ? unusedSharedPaths(keep) : pathsFor(id),
+      id === serverCopy
+        ? []
+        : id === unusedSharedFiles
+          ? unusedSharedPaths(keep)
+          : pathsFor(id),
     ),
   )
   for (const path of paths) {

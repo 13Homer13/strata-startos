@@ -1,6 +1,11 @@
 import { storeJson } from '../fileModels/store.json'
 import { i18n } from '../i18n'
-import { downloadProgress } from '../modelFiles'
+import {
+  downloadProgress,
+  ModelStorageError,
+  noModels,
+  withModels,
+} from '../modelFiles'
 import { sdk } from '../sdk'
 import {
   contexts,
@@ -55,10 +60,10 @@ const inputSpec = InputSpec.of({
     // At least one preset stays selectable before the first configuration.
     if (disabled.length === ids.length) disabled.length = 0
     const ordered = [...ids.filter(fits), ...ids.filter((id) => !fits(id))]
-    const label = async (id: PresetId) => {
+    const label = async (id: PresetId, models: string) => {
       const preset = presets[id]
       const ram = preset.ramGB
-      const { done, totalBytes } = await downloadProgress(preset)
+      const { done, totalBytes } = await downloadProgress(preset, models)
       const size = done
         ? i18n('${ram} GB RAM, downloaded', { ram })
         : i18n('${ram} GB RAM, ${download} GB download', {
@@ -67,6 +72,18 @@ const inputSpec = InputSpec.of({
           })
       return `${presetLabels[id]} · ${size}${fits(id) ? '' : ` (${i18n('more RAM than this server has')})`}`
     }
+    const labels = async (models: string) =>
+      Object.fromEntries(
+        await Promise.all(
+          ordered.map(async (id) => [id, await label(id, models)]),
+        ),
+      )
+    const modelVolume = await storeJson.read((s) => s.modelVolume).once()
+    // With the shared volume offline, only the "downloaded" marks are missing.
+    const values = await withModels(effects, modelVolume, labels).catch((e) => {
+      if (e instanceof ModelStorageError) return labels(noModels)
+      throw e
+    })
     const preferred = (['iq2_xs', 'coder'] as const).find(fits)
     return {
       name: i18n('Model'),
@@ -76,9 +93,7 @@ const inputSpec = InputSpec.of({
       default:
         preferred ?? ordered.find((id) => !disabled.includes(id)) ?? null,
       disabled,
-      values: Object.fromEntries(
-        await Promise.all(ordered.map(async (id) => [id, await label(id)])),
-      ),
+      values,
     }
   }),
   context: Value.select({

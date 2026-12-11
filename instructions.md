@@ -119,6 +119,17 @@ Each size stays on disk. To free space, run **Delete Models** and pick the sizes
 size can't be deleted. Files those sizes share with another downloaded or configured size remain on disk. If
 switching models leaves them unused, select **Unused shared files** in **Delete Models** to reclaim the space.
 
+## Keeping models on another drive
+
+Models can live on a shared volume, such as an attached drive, instead of the server's own drive.
+
+1. In StartOS, open **System → Shared Volumes**, add the drive, and give Strata **read/write** access to it.
+2. Run **Model Storage** and choose the volume. Strata restarts and downloads your model there.
+3. Once it works, run **Delete Models** and choose **Old model files on this server** to free the space on the server.
+
+Use a fast drive: Strata reads the model from it. A network share works but loads slowly. If the drive is disconnected,
+Strata stops and the **Model Storage** check says why. Strata's other files, up to tens of GB, stay on the server.
+
 ## Changing the API key or password
 
 Run **API Key** to see your key: click the eye next to it to show it and copy it. To replace it, click the refresh

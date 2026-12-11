@@ -59,7 +59,7 @@ is part of the image (`/opt/strata/components/engine/`), so a start never compil
 
 ## Volume and Data Layout
 
-Two volumes. `main` holds everything Strata downloads and prepares; `public` holds the API key.
+Two volumes. `main` holds everything Strata downloads and prepares, except model files the user keeps on a shared volume; `public` holds the API key.
 
 | Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
 | -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -83,12 +83,20 @@ Inkling's shared folders, **Delete Models** removes each selected build's downlo
 and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
 leaves any of those files without a build, the action lists them as **Unused shared files**.
 
+**Shared volume.** The manifest declares `sharedVolumes: true`, which requires StartOS 0.4.3. When **Model Storage**
+names a volume, its `strata-models/` folder is mounted over `/data/Strata-data/models`, so every download, Qwen4's
+prepared `trunk40` GGUF included, lands there. Packs, drafters, run settings and the engine's saved conversations
+(`Strata-data/conversation-spill/`) stay on `main`. The mount hides models already in `main`'s `Strata-data/models/` without
+touching them. Nothing is copied between locations. Grants are read only while a volume is chosen; from then on, any
+change to a volume granted to Strata restarts it.
+
 ## File Models
 
 The package owns two JSON files. Strata's own config files are written by upstream's setup, not modelled.
 
-- **`main:startos/store.json`** — the chosen model `preset`, `context` and `vision` (written by **Set Model**), and
-  `uiPassword` (written by **Set Web UI Password**). Seeded empty at install. A hand edit survives and is read on the
+- **`main:startos/store.json`** — the chosen model `preset`, `context` and `vision` (written by **Set Model**),
+  `modelVolume` (written by **Model Storage**: a shared volume's ID, or `null` for `main`), and `uiPassword` (written by
+  **Set Web UI Password**). Seeded empty at install. A hand edit survives and is read on the
   next start; an invalid value falls back to its default (`context` 32768, `vision` off, no preset, no password).
 - **`public:credentials.json`** — the API key. Seeded empty at install, written only by **API Key** (when it generates one).
 - **`main:install/strata-<tag>.json`** (not modelled) — upstream's run settings from a setup: file paths, context, KV
@@ -161,7 +169,7 @@ Upstream's setup measures RAM from `/proc/meminfo`, which is the whole server's.
 
 ## Actions
 
-Four actions, all safe to run in any state.
+Five actions, all safe to run in any state.
 
 - **API Key** (`api-key`) — its one input is the API key itself, prefilled with the current key in a masked field:
   the eye reveals it for copying, and the field's refresh button puts a new random 40-character key in it (with a
@@ -183,10 +191,15 @@ Four actions, all safe to run in any state.
 - **Set Web UI Password** — generates a 32-character password, writes `uiPassword` to `store.json`, and returns the
   username `admin` and the password (masked, copyable). Rotating it rewrites nginx's password file without
   restarting Strata.
+- **Model Storage** (`model-storage`) — chooses where model files live: this server (`main`) or a shared volume granted
+  to Strata. Read-only volumes are greyed out. A change restarts Strata, which runs setup again and downloads the
+  configured model if the new location lacks it.
 - **Delete Models** — lists sizes with model, pack or settings files on disk, including incomplete downloads. It
   shows their size and the part shared with another downloaded or configured size. The configured size cannot be
   deleted. Known shared files that no downloaded or configured size uses appear as one **Unused shared files**
   entry. Qwen3.8's shared vision encoder and the caches in `Strata-data/mtp/` and `Strata-data/dflash2/` stay.
+  It works on the location **Model Storage** names; while that is a shared volume, model files left on `main` appear as
+  one **Old model files on this server** entry. With the volume unusable, the action fails with the reason.
 
 ## Tasks
 
@@ -202,7 +215,7 @@ None returns unless the file is emptied by hand.
 
 ## Health Checks
 
-Two checks, listed in this order.
+Two checks, listed in this order. A third, **Model Storage**, replaces both when the chosen shared volume cannot be used.
 
 **Strata API** (`primary`, 15-minute grace period). It asks Strata's `GET /health` (no key needed) whether the model
 is `loaded`. While the server is not answering and the selected size has no run settings, setup is running, and the
@@ -228,14 +241,19 @@ check reads the selected build's downloads under `Strata-data/models/` to say ho
 - **Loading — "Waiting for the Strata API"**: nginx is up but Strata has not loaded the model, so the page shows "not ready yet" (or Strata's own page while it loads).
 - **Success**: nginx is listening and Strata's `/health` reports the model loaded.
 
+**Model Storage** (`model-storage`) appears only as a failure, in place of the daemons: Strata and nginx are not started,
+so the model is not downloaded again onto `main`. The message says whether the chosen shared volume is no longer
+granted, granted read-only, or not available. Fix the grant, reconnect the drive, or run **Model Storage**.
+
 ## Backups and Restore
 
 Volume copies: `public` whole, and only the `startos/` directory of `main`. `Strata-data/`, `install/` and `state/` are
 deliberately excluded — the model files take tens of gigabytes and can be downloaded again. The run settings and
-preset only describe files that are not in the backup.
+preset only describe files that are not in the backup. Models on a shared volume are not in it either.
 
 A restored instance keeps its API key, Web UI password and model choice, so no task is raised, but its first start downloads and
-prepares the model again before it answers.
+prepares the model again before it answers. If the models were on a shared volume that is no longer granted, as after
+a restore onto another server, Strata waits with the **Model Storage** failure until a location is chosen.
 
 ## Limitations and Differences
 
@@ -290,6 +308,7 @@ actions:
   - api-key
   - set-ui-password
   - set-model
+  - model-storage
   - delete-models
 tasks:
   - { action: api-key, severity: critical }
@@ -298,4 +317,5 @@ tasks:
 health_checks:
   - primary (Strata API: /health loaded, else download/prepare/load progress)
   - web-ui (Web UI: nginx on 8080, then waits on Strata's /health)
+  - model-storage (only when the chosen shared volume is unusable; replaces the other two)
 ```

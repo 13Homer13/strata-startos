@@ -1,20 +1,30 @@
 import { createHash, randomBytes } from 'node:crypto'
-import { access } from 'node:fs/promises'
+import { access, mkdir } from 'node:fs/promises'
 import { credentialsJson } from './fileModels/credentials.json'
 import { storeJson } from './fileModels/store.json'
 import { i18n } from './i18n'
-import { downloadProgress, formatGB } from './modelFiles'
+import {
+  downloadProgress,
+  formatGB,
+  hasWeights,
+  ModelStorageError,
+  requireModelVolume,
+  serverModels,
+  withModels,
+} from './modelFiles'
 import { sdk } from './sdk'
 import {
   apiPort,
   configFile,
   installDir,
+  modelsDir,
   PresetId,
   presets,
   qwen4StrataTiers,
   strataPort,
   uiRealm,
   uiUsername,
+  volumeFolder,
 } from './utils'
 
 // nginx's {SSHA} scheme: base64(sha1(password + salt) + salt).
@@ -157,6 +167,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       preset: s.preset,
       context: s.context,
       vision: effectiveVision(s.preset, s.vision),
+      modelVolume: s.modelVolume,
     }))
     .const(effects)
   // Read once: a new password reaches nginx below without a restart.
@@ -171,11 +182,59 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   const preset = presets[store.preset]
   const config = sdk.volumes.main.subpath(`${installDir}/${configFile(preset)}`)
-  const isSetUp = () =>
-    access(config).then(
+  const isSetUp = async (models: string) =>
+    (await access(config).then(
       () => true,
       () => false,
-    )
+    )) && hasWeights(preset, models)
+
+  // Without its models Strata would download them again, so it does not start
+  // until the chosen volume is there. Any change to the grants runs main again.
+  if (store.modelVolume) {
+    try {
+      requireModelVolume(
+        await sdk.getSharedVolumes(effects).const(),
+        store.modelVolume,
+      )
+      // The mount below needs its folder to exist.
+      await withModels(effects, store.modelVolume, (models) =>
+        mkdir(models, { recursive: true }),
+      )
+    } catch (e) {
+      if (!(e instanceof ModelStorageError)) throw e
+      const { message } = e
+      return sdk.Daemons.of(effects).addHealthCheck('model-storage', {
+        ready: {
+          display: i18n('Model Storage'),
+          fn: () => ({ result: 'failure', message }),
+        },
+        requires: [],
+      })
+    }
+  }
+
+  // The entrypoint fixes the models directory inside /data, so the volume is
+  // mounted over main's: as an essential mount, or a failure would let the
+  // download land on main.
+  const dataMounts = sdk.Mounts.of().mountVolume({
+    volume: sdk.volumes.main,
+    subpath: null,
+    mountpoint: '/data',
+    readonly: false,
+  })
+  const strataSub = sdk.SubContainer.of(
+    effects,
+    { imageId: 'strata' },
+    store.modelVolume
+      ? dataMounts.mountSharedVolume({
+          id: store.modelVolume,
+          subpath: volumeFolder,
+          mountpoint: `/data/${modelsDir}`,
+          readonly: false,
+        })
+      : dataMounts,
+    'strata-sub',
+  )
 
   const nginxSub = sdk.SubContainer.of(
     effects,
@@ -210,17 +269,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   return sdk.Daemons.of(effects)
     .addDaemon('primary', {
-      subcontainer: sdk.SubContainer.of(
-        effects,
-        { imageId: 'strata' },
-        sdk.Mounts.of().mountVolume({
-          volume: sdk.volumes.main,
-          subpath: null,
-          mountpoint: '/data',
-          readonly: false,
-        }),
-        'strata-sub',
-      ),
+      subcontainer: strataSub,
       exec: {
         // The image's own entrypoint: `strata launch` with these settings,
         // saved as the "docker" preset in /data/state. The image's env puts
@@ -249,13 +298,20 @@ export const main = sdk.setupMain(async ({ effects }) => {
               message: i18n('The model is loaded and the API is ready'),
             }
           }
+          const models = store.modelVolume
+            ? await strataSub.subpath(`/data/${modelsDir}`)
+            : serverModels
           // Loading, not failure: after an hours-long first download the grace
           // period is long gone. A crash still shows, as the daemon exiting.
-          if (loaded === false || (await isSetUp())) {
+          if (loaded === false || (await isSetUp(models))) {
             return { result: 'loading', message: i18n('The model is loading') }
           }
-          // No config yet: setup.py is running (first start, or Set Model).
-          const { bytes, totalBytes, done } = await downloadProgress(preset)
+          // Not set up: setup.py is running (first start, Set Model or Model
+          // Storage).
+          const { bytes, totalBytes, done } = await downloadProgress(
+            preset,
+            models,
+          )
           if (done) {
             return {
               result: 'loading',

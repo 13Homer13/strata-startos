@@ -150,6 +150,10 @@ export const minRamFraction = 0.7
 // holds the model files, STRATA_INSTALL_DIR the run settings.
 export const dataDir = 'Strata-data'
 export const installDir = 'install'
+export const modelsDir = `${dataDir}/models`
+
+// Strata's folder on a shared volume that holds the models.
+export const volumeFolder = 'strata-models'
 
 // setup.py's tag names the run settings, prepared pack and per-preset directory.
 export const modelTag = (preset: Preset) =>
