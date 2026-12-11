@@ -7,6 +7,12 @@ export { init, uninit } from './init'
 export { actions } from './actions'
 import { buildManifest } from '@start9labs/start-sdk'
 import { manifest as sdkManifest } from './manifest'
+import { i18n } from './i18n'
 import { versionGraph } from './versions'
 import { dependencies } from './dependencies'
-export const manifest = buildManifest(versionGraph, sdkManifest, dependencies)
+export const manifest = buildManifest({
+  versionGraph,
+  manifest: sdkManifest,
+  dependencies,
+  i18n,
+})

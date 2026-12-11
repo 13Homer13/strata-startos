@@ -55,7 +55,7 @@ Services running on the same StartOS server don't trust that certificate, so the
 error. Use the internal address instead:
 
 1. Run **API Key** in Strata and Submit without changing the key. Below the key, it shows a **Base URL for services on this server** like
-   `http://10.0.3.1:<port>/v1`. The Interfaces page doesn't list this address.
+   `http://startos.internal:<port>/v1`. The Interfaces page doesn't list this address.
 2. In Open WebUI, open **Admin Panel → Settings → Connections**.
 3. Under **OpenAI API**, add a connection with that Base URL and the API key, and save. Strata must be running and
    its health check green for the model to appear in Open WebUI's model list.

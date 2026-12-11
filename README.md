@@ -142,7 +142,7 @@ refuses the TLS handshake with an `unrecognized_name` alert. Browsers show it as
 `SSL_ERROR_UNRECOGNIZED_NAME_ALERT`) and apps as a TLS failure, not as a refused connection. The **Web UI** health
 check reports this case.
 
-**Other services on the server** reach the interface at its bridge address, `http://10.0.3.1:<assigned port>/v1`,
+**Other services on the server** reach the interface at its bridge address, `http://startos.internal:<assigned port>/v1`,
 which **API Key** shows below the key. The Interfaces page does not list bridge addresses, and the LAN `https`
 address fails for those services because they don't trust the server's root CA.
 
@@ -168,7 +168,7 @@ Four actions, all safe to run in any state.
   confirmation). Submit saves the field to `credentials.json` only if it changed (letters and digits only, at least
   16, since nginx embeds the key in a quoted header value); a change restarts the running server, which reloads the
   model (1–3 minutes), and every client must be given the new key. The result shows the key (masked, copyable) and,
-  below it, the interface's bridge Base URL (`http://10.0.3.1:<port>/v1`) for Open WebUI and other services on the
+  below it, the interface's bridge Base URL (`http://startos.internal:<port>/v1`) for Open WebUI and other services on the
   same server. With no key yet (the install task), the field opens with a freshly generated key, so Submit sets it.
 - **Set Model** — chooses the model (Qwen3.8-Flash-Next, Swift, Coder, Qwen4-35B-A3B and Inkling-2-Mini), context
   (32K/64K/128K/256K) and image support. Sizes that fit this server's `MemTotal` are listed first. One whose RAM
