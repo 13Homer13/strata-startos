@@ -10,7 +10,6 @@ import {
   withModels,
 } from '../modelFiles'
 import { sdk } from '../sdk'
-import { isPresetId } from '../utils'
 import { presetLabels } from './setModel'
 
 const { InputSpec, Value } = sdk
@@ -29,16 +28,22 @@ const currentInventory = async (models: string) => {
 
 const modelVolume = () => storeJson.read((s) => s.modelVolume).once()
 
+// A deletion form authorizes only the model location it listed.
+const deletionKey = (volume: string | null, id: DeletionTarget) =>
+  `${volume ?? ''}:${id}`
+
 const inputSpec = InputSpec.of({
   models: Value.dynamicMultiselect(async ({ effects }) => {
+    const volume = await modelVolume()
     const { configured, entries } = await withModels(
       effects,
-      await modelVolume(),
+      volume,
       currentInventory,
     )
+    const configuredKey = configured && deletionKey(volume, configured)
     const values: Record<string, string> = {}
     for (const { id, bytes, sharedBytes } of entries) {
-      values[id] =
+      values[deletionKey(volume, id)] =
         `${deletionLabel(id)} · ${formatGB(bytes)} GB` +
         (sharedBytes > 0
           ? ` (${i18n('${shared} GB shared with another size', { shared: formatGB(sharedBytes) })})`
@@ -56,7 +61,8 @@ const inputSpec = InputSpec.of({
       default: [],
       values,
       minLength: 1,
-      disabled: configured && configured in values ? [configured] : false,
+      disabled:
+        configuredKey && configuredKey in values ? [configuredKey] : false,
     }
   }),
 })
@@ -81,24 +87,24 @@ export const deleteModels = sdk.Action.withInput(
 
   async ({ effects }) => {},
 
-  async ({ effects, input }) =>
-    withModels(effects, await modelVolume(), async (models) => {
+  async ({ effects, input }) => {
+    const volume = await modelVolume()
+    return withModels(effects, volume, async (models) => {
       const { configured, entries, ownedBy } = await currentInventory(models)
-      const available = new Set(entries.map((entry) => entry.id))
-      const chosen = input.models.filter(
-        (id): id is DeletionTarget =>
-          id === unusedSharedFiles || id === serverCopy || isPresetId(id),
+      const available = new Map(
+        entries.map(({ id }) => [deletionKey(volume, id), id]),
       )
+      const chosen = input.models.map((key) => available.get(key))
+      if (chosen.length === 0 || !chosen.every((id) => id !== undefined)) {
+        throw new Error(
+          i18n('That selection is no longer available to delete.'),
+        )
+      }
       if (configured && chosen.includes(configured)) {
         throw new Error(
           i18n(
             'The model in use cannot be deleted. Switch to another one with "Set Model" first.',
           ),
-        )
-      }
-      if (chosen.length === 0 || chosen.some((id) => !available.has(id))) {
-        throw new Error(
-          i18n('That selection is no longer available to delete.'),
         )
       }
 
@@ -124,5 +130,6 @@ export const deleteModels = sdk.Action.withInput(
         }),
         result: null,
       }
-    }),
+    })
+  },
 )

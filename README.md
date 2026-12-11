@@ -87,8 +87,8 @@ leaves any of those files without a build, the action lists them as **Unused sha
 names a volume, its `strata-models/` folder is mounted over `/data/Strata-data/models`, so every download, Qwen4's
 prepared `trunk40` GGUF included, lands there. Packs, drafters, run settings and the engine's saved conversations
 (`Strata-data/conversation-spill/`) stay on `main`. The mount hides models already in `main`'s `Strata-data/models/` without
-touching them. Nothing is copied between locations. Grants are read only while a volume is chosen; from then on, any
-change to a volume granted to Strata restarts it.
+touching them. Nothing is copied between locations. Strata does not follow symbolic links on the shared volume.
+Grants are read only while a volume is chosen; from then on, any change to a volume granted to Strata restarts it.
 
 ## File Models
 

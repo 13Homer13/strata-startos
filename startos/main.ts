@@ -8,6 +8,7 @@ import {
   formatGB,
   hasWeights,
   ModelStorageError,
+  protectModelMount,
   requireModelVolume,
   serverModels,
   withModels,
@@ -26,6 +27,8 @@ import {
   uiUsername,
   volumeFolder,
 } from './utils'
+
+const modelMountpoint = `/data/${modelsDir}`
 
 // nginx's {SSHA} scheme: base64(sha1(password + salt) + salt).
 const htpasswdLine = (password: string) => {
@@ -229,7 +232,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
       ? dataMounts.mountSharedVolume({
           id: store.modelVolume,
           subpath: volumeFolder,
-          mountpoint: `/data/${modelsDir}`,
+          mountpoint: modelMountpoint,
           readonly: false,
         })
       : dataMounts,
@@ -268,6 +271,19 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
 
   return sdk.Daemons.of(effects)
+    .addOneshot('confine-model-mount', () => {
+      if (!store.modelVolume) return null
+      return {
+        subcontainer: strataSub,
+        exec: {
+          fn: async (sub, signal) => {
+            await protectModelMount(await sub.subpath(modelMountpoint), signal)
+            return null
+          },
+        },
+        requires: [],
+      }
+    })
     .addDaemon('primary', {
       subcontainer: strataSub,
       exec: {
@@ -299,7 +315,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
             }
           }
           const models = store.modelVolume
-            ? await strataSub.subpath(`/data/${modelsDir}`)
+            ? await strataSub.subpath(modelMountpoint)
             : serverModels
           // Loading, not failure: after an hours-long first download the grace
           // period is long gone. A crash still shows, as the daemon exiting.
@@ -331,7 +347,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }
         },
       },
-      requires: [],
+      requires: store.modelVolume ? ['confine-model-mount'] : [],
     })
     .addDaemon('web-ui', {
       subcontainer: nginxSub,

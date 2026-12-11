@@ -1,7 +1,9 @@
 import { T } from '@start9labs/start-sdk'
+import { execFile } from 'node:child_process'
 import type { Stats } from 'node:fs'
 import { lstat, readdir, readFile, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { promisify } from 'node:util'
 import { i18n } from './i18n'
 import { sdk } from './sdk'
 import {
@@ -66,6 +68,48 @@ export function requireModelVolume(
   return grant
 }
 
+const exec = promisify(execFile)
+
+/** Prevents shared model paths from following symlinks into private storage. */
+export async function protectModelMount(
+  mountpoint: string,
+  signal?: AbortSignal,
+) {
+  await exec(
+    'mount',
+    [
+      '--internal-only',
+      '-o',
+      'remount,bind,nosymfollow=recursive',
+      '--target',
+      mountpoint,
+    ],
+    { signal },
+  )
+  const { stdout } = await exec(
+    'findmnt',
+    [
+      '--uniq',
+      '--submounts',
+      '--noheadings',
+      '--raw',
+      '--output',
+      'VFS-OPTIONS',
+      '--mountpoint',
+      mountpoint,
+    ],
+    { signal, encoding: 'utf8' },
+  )
+  if (
+    stdout
+      .trim()
+      .split('\n')
+      .some((line) => !line.split(',').includes('nosymfollow'))
+  ) {
+    throw new Error(`Cannot prevent symlink traversal at ${mountpoint}`)
+  }
+}
+
 /** Run fn on the models directory, mounting the chosen shared volume for it. */
 export async function withModels<R>(
   effects: T.Effects,
@@ -91,6 +135,7 @@ export async function withModels<R>(
         readonly: false,
       })
       if (outcome.kind === 'unavailable') throw offline(grant.name)
+      await protectModelMount(sub.subpath(mountpoint))
       return fn(sub.subpath(`${mountpoint}/${volumeFolder}`))
     },
   )
