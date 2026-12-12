@@ -11,6 +11,7 @@ export const manifest = setupManifest({
   donationUrl: 'https://buymeacoffee.com/strataengine',
   description: { short, long },
   volumes: ['main', 'public'],
+  sharedVolumes: true,
   images: {
     strata: {
       source: { dockerTag: 'ghcr.io/niko1221/strata:0.2.28-cuda13' },

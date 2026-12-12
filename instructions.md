@@ -55,7 +55,7 @@ Services running on the same StartOS server don't trust that certificate, so the
 error. Use the internal address instead:
 
 1. Run **API Key** in Strata and Submit without changing the key. Below the key, it shows a **Base URL for services on this server** like
-   `http://10.0.3.1:<port>/v1`. The Interfaces page doesn't list this address.
+   `http://startos.internal:<port>/v1`. The Interfaces page doesn't list this address.
 2. In Open WebUI, open **Admin Panel → Settings → Connections**.
 3. Under **OpenAI API**, add a connection with that Base URL and the API key, and save. Strata must be running and
    its health check green for the model to appear in Open WebUI's model list.
@@ -118,6 +118,17 @@ other models. A size you haven't used before is downloaded on the next start. Se
 Each size stays on disk. To free space, run **Delete Models** and pick the sizes you no longer use; the configured
 size can't be deleted. Files those sizes share with another downloaded or configured size remain on disk. If
 switching models leaves them unused, select **Unused shared files** in **Delete Models** to reclaim the space.
+
+## Keeping models on another drive
+
+Models can live on a shared volume, such as an attached drive, instead of the server's own drive.
+
+1. In StartOS, open **System → Shared Volumes**, add the drive, and give Strata **read/write** access to it.
+2. Run **Model Storage** and choose the volume. Strata restarts and downloads your model there.
+3. Once it works, run **Delete Models** and choose **Old model files on this server** to free the space on the server.
+
+Use a fast drive: Strata reads the model from it. A network share works but loads slowly. If the drive is disconnected,
+Strata stops and the **Model Storage** check says why. Strata's other files, up to tens of GB, stay on the server.
 
 ## Changing the API key or password
 
