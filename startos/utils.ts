@@ -55,14 +55,17 @@ const qwen4Gguf = (
       { [`Qwen4-35B-A3B-${model}-00001-of-00002.gguf`]: shard1Bytes },
       { [shard2Name]: shard2Bytes },
     ],
-    // 0.2.28 fetches the picture reader with every GGUF build, whatever the
-    // Images setting says, so Delete Models has to account for it.
+    // Since 0.2.28 Strata fetches the picture reader with every GGUF build,
+    // whatever the Images setting says, so Delete Models has to account for it.
     sidecars: ['mmproj-BF16.gguf'],
     prepared: [
       model === 'UD-Q4_K_XL' ? 'trunk40.gguf' : `trunk40-${model}.gguf`,
       'expert-profile-40x256.bin',
       'mtp-bf16',
       'mtp-rt',
+      // 0.2.29 rebuilds an older draft layer here and swaps it in once whole;
+      // a rebuild that fails leaves it behind.
+      'mtp-rt.new',
     ],
   } satisfies NamedModelFiles,
 })
@@ -97,6 +100,8 @@ export const presets = {
     namedFiles: {
       weights: [{ 'Qwen4-35B-A3B-Compact.strata': 11_489_329_152 }, qwen4Ple],
       sidecars: ['Qwen4-35B-A3B-MTP.strata', 'Qwen4-35B-A3B-Vision.strata'],
+      // 0.2.29 fetches the new MTP sidecar here first and keeps a partial one.
+      prepared: ['.mtp-update'],
     },
   },
   'qwen4-ud-q4_k_xl': qwen4Gguf('UD-Q4_K_XL', 24_719_106_144),
