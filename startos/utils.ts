@@ -24,6 +24,8 @@ export type Preset = {
   | { namedFiles: NamedModelFiles; downloadGB?: never }
 )
 
+const qwen4MtpSidecar = 'Qwen4-35B-A3B-MTP.strata'
+const qwen4MtpRuntime = 'mtp-rt'
 const qwen4Ple = {
   'Qwen4-35B-A3B-PLE-Q4.gguf': 11_520_226_288,
   'Qwen4-35B-A3B-PLE-Q8_0.gguf': 21_760_423_792,
@@ -62,10 +64,10 @@ const qwen4Gguf = (
       model === 'UD-Q4_K_XL' ? 'trunk40.gguf' : `trunk40-${model}.gguf`,
       'expert-profile-40x256.bin',
       'mtp-bf16',
-      'mtp-rt',
-      // 0.2.29 rebuilds an older draft layer here and swaps it in once whole;
-      // a rebuild that fails leaves it behind.
-      'mtp-rt.new',
+      qwen4MtpRuntime,
+      // An interrupted draft-layer swap can leave either directory behind.
+      `${qwen4MtpRuntime}.new`,
+      `${qwen4MtpRuntime}.old`,
     ],
   } satisfies NamedModelFiles,
 })
@@ -99,9 +101,8 @@ export const presets = {
     ramGB: 24,
     namedFiles: {
       weights: [{ 'Qwen4-35B-A3B-Compact.strata': 11_489_329_152 }, qwen4Ple],
-      sidecars: ['Qwen4-35B-A3B-MTP.strata', 'Qwen4-35B-A3B-Vision.strata'],
-      // 0.2.29 fetches the new MTP sidecar here first and keeps a partial one.
-      prepared: ['.mtp-update'],
+      sidecars: [qwen4MtpSidecar, 'Qwen4-35B-A3B-Vision.strata'],
+      prepared: ['.mtp-update', `${qwen4MtpSidecar}.retry.json`],
     },
   },
   'qwen4-ud-q4_k_xl': qwen4Gguf('UD-Q4_K_XL', 24_719_106_144),
