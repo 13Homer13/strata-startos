@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '0.2.28:3',
+  version: '0.2.29:0',
   releaseNotes: {
     en_US:
-      "New action, Model Storage: keep Strata's model files on a shared volume, such as an attached drive, instead of the server's own drive. Delete Models can then remove the old copy. Strata now needs StartOS 0.4.3. The address API Key shows for other services on this server changed to startos.internal.",
+      "Strata 0.2.29. When MTP is enabled, Strata refreshes the old draft layer it installed for Qwen4-35B-A3B and keeps it if the refresh fails. Fixes empty answers from a model that opened a code block right after thinking. Delete Models also removes the new draft layer's temporary files.",
     es_ES:
-      'Nueva acción, Almacenamiento de modelos: guarda los archivos de los modelos en un volumen compartido, como un disco conectado, en lugar del disco del servidor. Eliminar modelos puede borrar después la copia antigua. Strata ahora necesita StartOS 0.4.3. La dirección que Clave de API muestra para otros servicios de este servidor ahora es startos.internal.',
+      'Strata 0.2.29. Si MTP está activado, Strata actualiza la capa de borrador antigua que instaló para Qwen4-35B-A3B y la conserva si la actualización falla. Corrige las respuestas vacías de un modelo que abría un bloque de código justo después de pensar. Eliminar modelos también borra los archivos temporales de la nueva capa de borrador.',
     de_DE:
-      'Neue Aktion „Modellspeicher“: Modelldateien können auf einem gemeinsamen Volume liegen, etwa einem angeschlossenen Laufwerk, statt auf dem Laufwerk des Servers. „Modelle löschen“ kann danach die alte Kopie entfernen. Strata braucht jetzt StartOS 0.4.3. Die Adresse, die „API-Schlüssel“ für andere Dienste auf diesem Server anzeigt, lautet jetzt startos.internal.',
+      'Strata 0.2.29. Wenn MTP aktiviert ist, aktualisiert Strata die alte Entwurfsschicht, die es für Qwen4-35B-A3B installiert hat, und behält sie, wenn die Aktualisierung fehlschlägt. Behebt leere Antworten eines Modells, das direkt nach dem Nachdenken einen Codeblock öffnete. „Modelle löschen“ entfernt auch die temporären Dateien der neuen Entwurfsschicht.',
     pl_PL:
-      'Nowa akcja „Miejsce na modele”: pliki modeli można trzymać na współdzielonym woluminie, np. na podłączonym dysku, zamiast na dysku serwera. „Usuń modele” może potem usunąć starą kopię. Strata wymaga teraz StartOS 0.4.3. Adres, który „Klucz API” pokazuje dla innych usług na tym serwerze, to teraz startos.internal.',
+      'Strata 0.2.29. Gdy MTP jest włączone, Strata aktualizuje starszą warstwę szkicu zainstalowaną dla Qwen4-35B-A3B i zachowuje ją, jeśli aktualizacja się nie powiedzie. Naprawia puste odpowiedzi modelu, który zaraz po myśleniu otwierał blok kodu. „Usuń modele” usuwa też pliki tymczasowe nowej warstwy szkicu.',
     fr_FR:
-      'Nouvelle action, « Stockage des modèles » : gardez les fichiers des modèles sur un volume partagé, par exemple un disque connecté, plutôt que sur le disque du serveur. « Supprimer des modèles » peut ensuite effacer l’ancienne copie. Strata nécessite maintenant StartOS 0.4.3. L’adresse que « Clé d’API » affiche pour les autres services de ce serveur est désormais startos.internal.',
+      'Strata 0.2.29. Quand MTP est activé, Strata actualise l’ancienne couche de brouillon qu’il a installée pour Qwen4-35B-A3B et la conserve si l’actualisation échoue. Corrige les réponses vides d’un modèle qui ouvrait un bloc de code juste après sa réflexion. « Supprimer des modèles » efface aussi les fichiers temporaires de la nouvelle couche de brouillon.',
   },
   migrations: {
     up: async ({ effects }) => {},

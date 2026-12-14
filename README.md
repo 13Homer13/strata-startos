@@ -75,7 +75,7 @@ sets neither `MODEL_PATH` nor `ALLOW_DOWNLOAD`, so move them into `Strata-data/m
 
 Each Qwen3.8, Swift or Coder size uses roughly 60–85 GB on `main` (download plus prepared pack). Qwen4 and
 Inkling-2-Mini weights take about 10–62 GB before extras. Setup writes another 17–39 GB per Qwen4 Unsloth build
-for its prepared `trunk40` GGUF, alongside the pack and shared drafter files, and 0.2.28 fetches a 0.9 GB picture
+for its prepared `trunk40` GGUF, alongside the pack and shared drafter files, and Strata fetches a 0.9 GB picture
 reader (`mmproj-BF16.gguf`) with every one of them whatever the Images setting says. Compact also downloads its own
 unused picture reader (`Qwen4-35B-A3B-Vision.strata`). Switching sizes accumulates files until **Delete Models**
 removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
