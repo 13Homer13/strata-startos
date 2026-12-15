@@ -52,19 +52,21 @@ pages, along with the script that clears the page's stored API key (see below). 
 `start-cli package attach strata -n strata-sub -- <cmd>`. `nvidia-smi` is available in `strata-sub` and shows whether
 the GPU reached the container.
 
-The entrypoint runs `strata launch --no-tui --access lan` with the settings below, saved as the preset `docker` in
-`/data/state`. Launch sets the model up (download, pack, run settings) whenever the selected size has no run settings,
-then starts the server and stays up until SIGTERM, when it runs `strata launch --stop` to unload the model. The engine
+The entrypoint runs `strata launch --no-tui --access lan` with the settings below, saved as a launch preset named after
+the model's ID in `store.json` (`PRESET`, e.g. `qwen4-ud-q5_k_xl`). Each model needs its own: Strata exits with code 6
+("The saved launch at … belongs to …") when a saved launch is reused for another model. Launch sets the model up
+(download, pack, run settings) whenever the selected size has no run settings, then starts the server and stays up until
+SIGTERM, when it runs `strata launch --stop` to unload the model. The engine
 is part of the image (`/opt/strata/components/engine/`), so a start never compiles or downloads one.
 
 ## Volume and Data Layout
 
 Two volumes. `main` holds everything Strata downloads and prepares, except model files the user keeps on a shared volume; `public` holds the API key.
 
-| Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| -------- | ----------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`   | `/data` in `strata-sub` | `Strata-data/models/<SIZE>/` (GGUF shards of the Qwen3.8 sizes, Swift and Coder) or `Strata-data/models/qwen4-35b-a3b/` and `Strata-data/models/inkling-2-mini/` (one folder per family, named files), `Strata-data/packs/<size>/` (prepared packs), `Strata-data/mtp/` (draft layer), `Strata-data/dflash2/` (DFlash2 drafter, about 0.8 GB), `install/strata-<tag>.json` (each model's run settings, plus its `.log`), `state/` (the `docker` preset, tuning, a copy of the key), `config/` and `home/` (the Terminal's own), `startos/store.json` |
-| `public` | not mounted by Strata   | `credentials.json` — `{ "apiKey": "…" }`, readable by services that depend on Strata                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| -------- | ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`   | `/data` in `strata-sub` | `Strata-data/models/<SIZE>/` (GGUF shards of the Qwen3.8 sizes, Swift and Coder) or `Strata-data/models/qwen4-35b-a3b/` and `Strata-data/models/inkling-2-mini/` (one folder per family, named files), `Strata-data/packs/<size>/` (prepared packs), `Strata-data/mtp/` (draft layer), `Strata-data/dflash2/` (DFlash2 drafter, about 0.8 GB), `install/strata-<tag>.json` (each model's run settings, plus its `.log`), `state/` (each model's saved launch in `strata/launch/<preset>.json`, tuning, a copy of the key), `config/` (the launch presets, in `strata/launch-presets/<preset>.json`, and the Terminal's own settings) and `home/` (the Terminal's own), `startos/store.json` |
+| `public` | not mounted by Strata   | `credentials.json` — `{ "apiKey": "…" }`, readable by services that depend on Strata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
 
 The image's environment sets `STRATA_INSTALL_DIR=/data/install`, `XDG_STATE_HOME=/data/state`,
 `XDG_CONFIG_HOME=/data/config` and `HOME=/data/home`. On its first start over a volume in upstream's older layout, the entrypoint moves
@@ -100,14 +102,18 @@ The package owns two JSON files. Strata's own config files are written by upstre
   next start; an invalid value falls back to its default (`context` 32768, `vision` off, no preset, no password).
 - **`public:credentials.json`** — the API key. Seeded empty at install, written only by **API Key** (when it generates one).
 - **`main:install/strata-<tag>.json`** (not modelled) — upstream's run settings from a setup: file paths, context, KV
-  and vision decisions, plus the keys the web app's **Model settings** card saves (`fit_max_tokens`, sampling
-  defaults, …; the earlier file is kept as `.bak`). When **Set Model** changes the context or images, `strata launch`
-  sets the model up again on the next start, rewriting this file while keeping those keys.
+  and vision decisions. When **Set Model** changes the context or images, `strata launch` sets the model up again on the
+  next start, rewriting this file.
+- **`main:state/strata/launch/<preset>.json`** (not modelled) — the config the server runs with, written on every start
+  from the file above, plus what the web app's **Model settings** card saves (`fit_max_tokens`, sampling defaults, …;
+  the earlier file is kept as `.bak`). Those keys carry over to the model's next start, also after a context change, but
+  not to another model. Through `0.2.29:0` all models shared `docker.json` here and in `config/strata/launch-presets/`;
+  an update leaves those files in place, unused.
 
-Settings reach Strata as environment variables on every start (`FAMILY`, `MODEL`, `CONTEXT`, `VISION`, `PORT`,
-`API_KEY`). The entrypoint turns them into `strata launch` flags and saves them into the `docker` preset. `VISION`
-is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). `API_KEY` replaces the preset's key on every start,
-so a new key needs no setup run, only a restart.
+Settings reach Strata as environment variables on every start (`PRESET`, `FAMILY`, `MODEL`, `CONTEXT`, `VISION`,
+`PORT`, `API_KEY`). The entrypoint turns them into `strata launch` flags and saves them into the model's launch preset.
+`VISION` is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). `API_KEY` replaces the preset's key on every
+start, so a new key needs no setup run, only a restart.
 
 ## Dependencies
 

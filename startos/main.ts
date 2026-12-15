@@ -288,12 +288,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
       subcontainer: strataSub,
       exec: {
         // The image's own entrypoint: `strata launch` with these settings,
-        // saved as the "docker" preset in /data/state. The image's env puts
-        // the run settings in /data/install and the models in /data/Strata-data.
+        // saved as the launch preset PRESET. The image's env puts the run
+        // settings in /data/install and the models in /data/Strata-data.
         command: ['/opt/strata/entrypoint.sh'],
         // The engine releases tens of GB of page-locked RAM on SIGTERM.
         sigtermTimeout: 180_000,
         env: {
+          // One saved launch per model. Strata refuses to start a model from a
+          // launch that belongs to another one (exit 6), and without PRESET
+          // the entrypoint saves every model's launch as "docker".
+          PRESET: store.preset,
           FAMILY: preset.family,
           MODEL: preset.model,
           CONTEXT: store.context,

@@ -1,18 +1,18 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
 
 export const current = VersionInfo.of({
-  version: '0.2.29:0',
+  version: '0.2.29:1',
   releaseNotes: {
     en_US:
-      "Strata 0.2.29. When MTP is enabled, Strata refreshes the old draft layer it installed for Qwen4-35B-A3B and keeps it if the refresh fails. Fixes empty answers from a model that opened a code block right after thinking. Delete Models also removes the new draft layer's temporary files.",
+      "Fixes Strata failing to start after Set Model picks a different model. Each model now keeps its own settings from the Web UI's Model settings card; settings saved there before this update have to be saved again.",
     es_ES:
-      'Strata 0.2.29. Si MTP está activado, Strata actualiza la capa de borrador antigua que instaló para Qwen4-35B-A3B y la conserva si la actualización falla. Corrige las respuestas vacías de un modelo que abría un bloque de código justo después de pensar. Eliminar modelos también borra los archivos temporales de la nueva capa de borrador.',
+      'Corrige que Strata no arrancara después de elegir otro modelo con «Establecer modelo». Cada modelo conserva ahora sus propios ajustes de la tarjeta Model settings de la interfaz web; los ajustes guardados ahí antes de esta actualización deben guardarse de nuevo.',
     de_DE:
-      'Strata 0.2.29. Wenn MTP aktiviert ist, aktualisiert Strata die alte Entwurfsschicht, die es für Qwen4-35B-A3B installiert hat, und behält sie, wenn die Aktualisierung fehlschlägt. Behebt leere Antworten eines Modells, das direkt nach dem Nachdenken einen Codeblock öffnete. „Modelle löschen“ entfernt auch die temporären Dateien der neuen Entwurfsschicht.',
+      'Behebt, dass Strata nicht mehr startete, nachdem mit „Modell festlegen“ ein anderes Modell gewählt wurde. Jedes Modell behält jetzt seine eigenen Einstellungen aus der Karte „Model settings“ der Weboberfläche; dort vor diesem Update gespeicherte Einstellungen müssen erneut gespeichert werden.',
     pl_PL:
-      'Strata 0.2.29. Gdy MTP jest włączone, Strata aktualizuje starszą warstwę szkicu zainstalowaną dla Qwen4-35B-A3B i zachowuje ją, jeśli aktualizacja się nie powiedzie. Naprawia puste odpowiedzi modelu, który zaraz po myśleniu otwierał blok kodu. „Usuń modele” usuwa też pliki tymczasowe nowej warstwy szkicu.',
+      'Naprawia błąd, przez który Strata nie uruchamiała się po wybraniu innego modelu w akcji „Ustaw model”. Każdy model zachowuje teraz własne ustawienia z karty „Model settings” w interfejsie webowym; ustawienia zapisane tam przed tą aktualizacją trzeba zapisać ponownie.',
     fr_FR:
-      'Strata 0.2.29. Quand MTP est activé, Strata actualise l’ancienne couche de brouillon qu’il a installée pour Qwen4-35B-A3B et la conserve si l’actualisation échoue. Corrige les réponses vides d’un modèle qui ouvrait un bloc de code juste après sa réflexion. « Supprimer des modèles » efface aussi les fichiers temporaires de la nouvelle couche de brouillon.',
+      'Corrige l’échec du démarrage de Strata après le choix d’un autre modèle avec « Définir le modèle ». Chaque modèle conserve désormais ses propres réglages de la carte « Model settings » de l’interface web ; les réglages qui y ont été enregistrés avant cette mise à jour doivent être enregistrés à nouveau.',
   },
   migrations: {
     up: async ({ effects }) => {},
