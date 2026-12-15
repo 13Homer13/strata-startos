@@ -127,8 +127,8 @@ const visionValues: Record<string, string> = {
   cpu: 'cpu',
 }
 
-// On CUDA, a Qwen4 `.strata` tier reads no pictures and a Qwen4 GGUF build reads
-// them on the CPU, so neither gets the GPU reader the form offers.
+// The package keeps a Qwen4 `.strata` tier text-only, and a Qwen4 GGUF build
+// reads pictures on the CPU, so neither gets the GPU reader the form offers.
 const effectiveVision = (presetId: PresetId | null, vision: string) => {
   const requested = visionValues[vision] ?? 'off'
   const strataTier = presetId !== null && qwen4StrataTiers.includes(presetId)

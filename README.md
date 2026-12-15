@@ -78,9 +78,10 @@ sets neither `MODEL_PATH` nor `ALLOW_DOWNLOAD`, so move them into `Strata-data/m
 Each Qwen3.8, Swift or Coder size uses roughly 60–85 GB on `main` (download plus prepared pack). Qwen4 and
 Inkling-2-Mini weights take about 10–62 GB before extras. Setup writes another 17–39 GB per Qwen4 Unsloth build
 for its prepared `trunk40` GGUF, alongside the pack and shared drafter files, and Strata fetches a 0.9 GB picture
-reader (`mmproj-BF16.gguf`) with every one of them whatever the Images setting says. Compact also downloads its own
-unused picture reader (`Qwen4-35B-A3B-Vision.strata`). Switching sizes accumulates files until **Delete Models**
-removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
+reader (`mmproj-BF16.gguf`) with every one of them whatever the Images setting says. For Compact, setup writes a
+converted copy of about 5 GB for the main engine (`main/compact/` in the family folder) and downloads its own unused
+picture reader (`Qwen4-35B-A3B-Vision.strata`). An installed v2 Compact (11.5 GB, from before 0.2.30) is kept; new
+downloads are v3 (15.3 GB). Switching sizes accumulates files until **Delete Models** removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
 Inkling's shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
 and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
 leaves any of those files without a build, the action lists them as **Unused shared files**.
@@ -190,7 +191,7 @@ Five actions, all safe to run in any state.
   be chosen; one that merely exceeds `MemTotal` is marked "more RAM than this server has" but stays selectable, and
   so does the size already in use, so a server that lost memory is never locked out of its own model. A model may
   load more slowly from disk or fail to load, depending on the context and available memory. A size whose shards all
-  carry setup's `.done` mark (Qwen4 and Inkling: whose required weights are whole at their pinned size) is labelled
+  carry setup's `.done` mark (Qwen4 and Inkling: whose required weights are whole at a pinned size) is labelled
   "downloaded"; otherwise the action shows an estimated weight download. Qwen4 GGUF reads images on the CPU with
   either On setting; Compact ignores Images but saves the preference for other models. A change to the selected model
   or its effective settings restarts Strata. Old sizes stay on disk.

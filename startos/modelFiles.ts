@@ -17,6 +17,7 @@ import {
   PresetId,
   presets,
   volumeFolder,
+  WeightGroup,
 } from './utils'
 
 /** The models directory when the models are on this server. */
@@ -242,16 +243,16 @@ async function shardProgress(
   return { bytes, totalBytes, done: finished.length >= modelShards }
 }
 
-async function weightGroupProgress(
-  dir: string,
-  group: Readonly<Record<string, number>>,
-) {
+async function weightGroupProgress(dir: string, group: WeightGroup) {
   const files = await Promise.all(
-    Object.entries(group).map(async ([name, totalBytes]) => {
+    Object.entries(group).map(async ([name, pinned]) => {
+      const sizes = typeof pinned === 'number' ? [pinned] : pinned
       const path = join(dir, name)
       const info = await statIfPresent(path, stat)
       const part = await statIfPresent(`${path}.part`, stat)
-      const done = info?.size === totalBytes && part === undefined
+      const done =
+        info !== undefined && sizes.includes(info.size) && part === undefined
+      const totalBytes = done ? info.size : sizes[0]
       return {
         bytes: done
           ? totalBytes
