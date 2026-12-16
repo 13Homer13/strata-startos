@@ -121,19 +121,26 @@ server {
 }
 `
 
-// Strata's one-time move of an installed `.strata` tier to the main engine, made
-// from the files on disk. `strata launch` starts such a tier on the engine in
-// its run settings, which the CUDA image no longer has, and never moves it. The
-// command exits 0 whatever happened, so ask again: while the move is still
-// needed (too little free space, say) this fails, and StartOS retries it.
+// The converter can exit zero without moving a model that needs it.
 const moveToMainEngine = `
-strata=/opt/strata/terminal/bin/strata
-needed() {
-  "$strata" models move-to-main --config "$1" --check --output json | grep -q '"needed": *true'
-}
-[ -f "$1" ] && needed "$1" || exit 0
-"$strata" models move-to-main --config "$1"
-! needed "$1"
+[ -f "$1" ] || exit 0
+/opt/strata/terminal/bin/strata models move-to-main --config "$1" --output jsonl |
+  /opt/strata/terminal/python/bin/python3 -c '
+import json
+import sys
+
+result = {}
+for line in sys.stdin:
+    event = json.loads(line)
+    if event.get("event") == "line":
+        print(event["text"], flush=True)
+    elif event.get("event") == "result":
+        result = event
+
+ready = result.get("moved") is True or result.get("needed") is False
+if not (result.get("ok") is True and result.get("failed") is False and ready):
+    sys.exit(result.get("note") or "Strata did not confirm the engine move")
+' || exit 1
 `
 
 const visionValues: Record<string, string> = {
@@ -200,7 +207,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
 
   const presetId = store.preset
   const preset = presets[presetId]
-  const config = sdk.volumes.main.subpath(`${installDir}/${configFile(preset)}`)
+  const runConfig = `${installDir}/${configFile(preset)}`
+  const config = sdk.volumes.main.subpath(runConfig)
   const isSetUp = async (models: string) =>
     (await access(config).then(
       () => true,
@@ -287,6 +295,9 @@ export const main = sdk.setupMain(async ({ effects }) => {
     })
 
   const mayNeedMove = qwen4StrataTiers.includes(presetId)
+  const modelMountRequires = store.modelVolume
+    ? ['confine-model-mount' as const]
+    : []
 
   return sdk.Daemons.of(effects)
     .addOneshot('confine-model-mount', () => {
@@ -308,14 +319,16 @@ export const main = sdk.setupMain(async ({ effects }) => {
         subcontainer: strataSub,
         exec: {
           command: [
-            'sh',
+            'bash',
+            '-o',
+            'pipefail',
             '-c',
             moveToMainEngine,
             'move-to-main-engine',
-            `/data/${installDir}/${configFile(preset)}`,
+            `/data/${runConfig}`,
           ],
         },
-        requires: store.modelVolume ? ['confine-model-mount'] : [],
+        requires: modelMountRequires,
       }
     })
     .addDaemon('primary', {
@@ -329,7 +342,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         sigtermTimeout: 180_000,
         env: {
           // Preset IDs are stable Strata slugs.
-          PRESET: store.preset,
+          PRESET: presetId,
           FAMILY: preset.family,
           MODEL: preset.model,
           CONTEXT: store.context,
@@ -383,10 +396,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }
         },
       },
-      requires: [
-        ...(store.modelVolume ? (['confine-model-mount'] as const) : []),
-        ...(mayNeedMove ? (['move-to-main-engine'] as const) : []),
-      ],
+      requires: mayNeedMove ? ['move-to-main-engine'] : modelMountRequires,
     })
     .addDaemon('web-ui', {
       subcontainer: nginxSub,
