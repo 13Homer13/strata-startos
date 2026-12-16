@@ -121,14 +121,36 @@ server {
 }
 `
 
+// The converter can exit zero without moving a model that needs it.
+const moveToMainEngine = `
+[ -f "$1" ] || exit 0
+/opt/strata/terminal/bin/strata models move-to-main --config "$1" --output jsonl |
+  /opt/strata/terminal/python/bin/python3 -c '
+import json
+import sys
+
+result = {}
+for line in sys.stdin:
+    event = json.loads(line)
+    if event.get("event") == "line":
+        print(event["text"], flush=True)
+    elif event.get("event") == "result":
+        result = event
+
+ready = result.get("moved") is True or result.get("needed") is False
+if not (result.get("ok") is True and result.get("failed") is False and ready):
+    sys.exit(result.get("note") or "Strata did not confirm the engine move")
+' || exit 1
+`
+
 const visionValues: Record<string, string> = {
   no: 'off',
   yes: 'gpu',
   cpu: 'cpu',
 }
 
-// On CUDA, a Qwen4 `.strata` tier reads no pictures and a Qwen4 GGUF build reads
-// them on the CPU, so neither gets the GPU reader the form offers.
+// The package keeps a Qwen4 `.strata` tier text-only, and a Qwen4 GGUF build
+// reads pictures on the CPU, so neither gets the GPU reader the form offers.
 const effectiveVision = (presetId: PresetId | null, vision: string) => {
   const requested = visionValues[vision] ?? 'off'
   const strataTier = presetId !== null && qwen4StrataTiers.includes(presetId)
@@ -183,8 +205,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
       i18n('No Web UI password. Run the "Set Web UI Password" action.'),
     )
 
-  const preset = presets[store.preset]
-  const config = sdk.volumes.main.subpath(`${installDir}/${configFile(preset)}`)
+  const presetId = store.preset
+  const preset = presets[presetId]
+  const runConfig = `${installDir}/${configFile(preset)}`
+  const config = sdk.volumes.main.subpath(runConfig)
   const isSetUp = async (models: string) =>
     (await access(config).then(
       () => true,
@@ -270,6 +294,11 @@ export const main = sdk.setupMain(async ({ effects }) => {
       return { cancel: false }
     })
 
+  const mayNeedMove = qwen4StrataTiers.includes(presetId)
+  const modelMountRequires = store.modelVolume
+    ? ['confine-model-mount' as const]
+    : []
+
   return sdk.Daemons.of(effects)
     .addOneshot('confine-model-mount', () => {
       if (!store.modelVolume) return null
@@ -284,16 +313,36 @@ export const main = sdk.setupMain(async ({ effects }) => {
         requires: [],
       }
     })
+    .addOneshot('move-to-main-engine', () => {
+      if (!mayNeedMove) return null
+      return {
+        subcontainer: strataSub,
+        exec: {
+          command: [
+            'bash',
+            '-o',
+            'pipefail',
+            '-c',
+            moveToMainEngine,
+            'move-to-main-engine',
+            `/data/${runConfig}`,
+          ],
+        },
+        requires: modelMountRequires,
+      }
+    })
     .addDaemon('primary', {
       subcontainer: strataSub,
       exec: {
         // The image's own entrypoint: `strata launch` with these settings,
-        // saved as the "docker" preset in /data/state. The image's env puts
-        // the run settings in /data/install and the models in /data/Strata-data.
+        // saved as the launch preset PRESET. The image's env puts the run
+        // settings in /data/install and the models in /data/Strata-data.
         command: ['/opt/strata/entrypoint.sh'],
         // The engine releases tens of GB of page-locked RAM on SIGTERM.
         sigtermTimeout: 180_000,
         env: {
+          // Preset IDs are stable Strata slugs.
+          PRESET: presetId,
           FAMILY: preset.family,
           MODEL: preset.model,
           CONTEXT: store.context,
@@ -347,7 +396,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }
         },
       },
-      requires: store.modelVolume ? ['confine-model-mount'] : [],
+      requires: mayNeedMove ? ['move-to-main-engine'] : modelMountRequires,
     })
     .addDaemon('web-ui', {
       subcontainer: nginxSub,

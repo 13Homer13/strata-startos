@@ -8,9 +8,15 @@ export const strataPort = 8082
 export const uiUsername = 'admin'
 export const uiRealm = 'Strata'
 
+/** A file's pinned size, then any earlier size setup.py still accepts on disk. */
+type FileSizes = readonly [current: number, ...earlier: number[]]
+
+/** File names with their sizes, relative to the family directory. */
+export type WeightGroup = Readonly<Record<string, number | FileSizes>>
+
 type NamedModelFiles = {
-  /** Each group needs one complete file. Names are relative to the family directory. */
-  weights: readonly Readonly<Record<string, number>>[]
+  /** Each group needs one complete file. */
+  weights: readonly WeightGroup[]
   sidecars?: readonly string[]
   prepared?: readonly string[]
 }
@@ -100,9 +106,18 @@ export const presets = {
     model: 'Compact',
     ramGB: 24,
     namedFiles: {
-      weights: [{ 'Qwen4-35B-A3B-Compact.strata': 11_489_329_152 }, qwen4Ple],
+      weights: [
+        // v3, or the v2 file of an install from before 0.2.30, which Strata keeps.
+        { 'Qwen4-35B-A3B-Compact.strata': [15_262_613_504, 11_489_329_152] },
+        qwen4Ple,
+      ],
       sidecars: [qwen4MtpSidecar, 'Qwen4-35B-A3B-Vision.strata'],
-      prepared: ['.mtp-update', `${qwen4MtpSidecar}.retry.json`],
+      prepared: [
+        // Since 0.2.32 setup converts the tier for the main engine.
+        'main/compact',
+        '.mtp-update',
+        `${qwen4MtpSidecar}.retry.json`,
+      ],
     },
   },
   'qwen4-ud-q4_k_xl': qwen4Gguf('UD-Q4_K_XL', 24_719_106_144),
@@ -137,9 +152,10 @@ export const isPresetId = (id: string): id is PresetId =>
   Object.hasOwn(presets, id)
 
 // The Qwen4 sizes that are Strata's own `.strata` quantization — upstream's
-// `qwen4_family.BUILDS`, not its `GGUF_BUILDS`. On CUDA the engine reads no
-// pictures for any of them, so they are text-only whatever Images says; add a
-// size here when a bump offers another tier.
+// `qwen4_family.BUILDS`, not its `GGUF_BUILDS`. The package keeps them text-only
+// whatever Images says: before 0.2.32 the CUDA engine read no pictures for them,
+// and the reader it has since is not offered yet. Add a size here when a bump
+// offers another tier.
 export const qwen4StrataTiers: readonly PresetId[] = ['qwen4-compact']
 
 // The image offers Qwen4 GGUF builds up to 1M, the length the model was trained

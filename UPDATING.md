@@ -35,9 +35,12 @@ Take the highest version that `ghcr.io/niko1221/strata` actually lists (the imag
    check the file pins, alternative downloads and prepared paths in the family's installer against `namedFiles`.
 4. Check that the nginx `sub_filter` targets in `startos/main.ts` still exist in the image's
    `/opt/strata/terminal/serve/web/` (`</head>`, the `strata.apikey` localStorage key, the `#api-key` field).
-5. Set `version` in `startos/versions/current.ts` to the tag without its `v` (`0.2.3` → `0.2.3:0`) and update
+5. If an engine program is gone from the image, check how an installed model that names it in its run settings gets
+   moved: `strata launch` does not do it. Test it by updating a package that already has the model, as a fresh
+   download is set up for the new engine. `move-to-main-engine` in `startos/main.ts` does this for Compact.
+6. Set `version` in `startos/versions/current.ts` to the tag without its `v` (`0.2.3` → `0.2.3:0`) and update
    the release notes.
-6. `make`, then install and confirm a model still starts and answers on `/v1`. When the model layout changes, download
+7. `make`, then install and confirm a model still starts and answers on `/v1`. When the model layout changes, download
    two builds that share files, switch to a model in another family, and delete the two builds one at a time. Check
    that per-build files go with their build and that shared files survive the first deletion but not the last.
    Also check the stopped service: select an undownloaded sibling, delete its last downloaded sibling, then select a
