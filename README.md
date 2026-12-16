@@ -78,10 +78,11 @@ sets neither `MODEL_PATH` nor `ALLOW_DOWNLOAD`, so move them into `Strata-data/m
 Each Qwen3.8, Swift or Coder size uses roughly 60–85 GB on `main` (download plus prepared pack). Qwen4 and
 Inkling-2-Mini weights take about 10–62 GB before extras. Setup writes another 17–39 GB per Qwen4 Unsloth build
 for its prepared `trunk40` GGUF, alongside the pack and shared drafter files, and Strata fetches a 0.9 GB picture
-reader (`mmproj-BF16.gguf`) with every one of them whatever the Images setting says. For Compact, setup writes a
-converted copy of about 5 GB for the main engine (`main/compact/` in the family folder) and downloads its own unused
-picture reader (`Qwen4-35B-A3B-Vision.strata`). An installed v2 Compact (11.5 GB, from before 0.2.30) is kept; new
-downloads are v3 (15.3 GB). Switching sizes accumulates files until **Delete Models** removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
+reader (`mmproj-BF16.gguf`) with every one of them whatever the Images setting says. For Compact, setup needs about
+9 GB free where the models are stored to make the main engine's converted files (about 5 GB in `main/compact/` in the
+family folder). Compact also downloads its own unused picture reader (`Qwen4-35B-A3B-Vision.strata`). An installed
+v2 Compact (11.5 GB, from before 0.2.30) is kept; new downloads are v3 (15.3 GB). Switching sizes accumulates files
+until **Delete Models** removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In Qwen4 and
 Inkling's shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
 and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
 leaves any of those files without a build, the action lists them as **Unused shared files**.
@@ -107,9 +108,9 @@ The package owns two JSON files. Strata's own config files are written by upstre
   next start, rewriting this file.
 - **`main:state/strata/launch/<preset>.json`** (not modelled) — the config the server runs with, written on every start
   from the file above, plus what the web app's **Model settings** card saves (`fit_max_tokens`, sampling defaults, …;
-  the earlier file is kept as `.bak`). Those keys carry over to the model's next start, also after a context change, but
-  not to another model. Through `0.2.29:0` all models shared `docker.json` here and in `config/strata/launch-presets/`;
-  an update leaves those files in place, unused.
+  the earlier file is kept as `.bak`). Strata carries supported settings into that model's next start, including after
+  a context change. On upgrade, the legacy shared `docker.json` seeds only the launch of its recorded model and
+  does not replace an existing per-model file.
 
 Settings reach Strata as environment variables on every start (`PRESET`, `FAMILY`, `MODEL`, `CONTEXT`, `VISION`,
 `PORT`, `API_KEY`). The entrypoint turns them into `strata launch` flags and saves them into the model's launch preset.

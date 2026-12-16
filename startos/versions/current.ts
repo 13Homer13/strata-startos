@@ -1,21 +1,84 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
+import { constants } from 'node:fs'
+import { copyFile, readFile } from 'node:fs/promises'
+import { join } from 'node:path'
+import { sdk } from '../sdk'
+import { type Preset, presets } from '../utils'
+
+const legacyModelNamePrefixes: Partial<Record<Preset['family'], string>> = {
+  qwen: 'qwen3.8-flash-next',
+  coder: 'qwen3.8-flash-next-coder',
+  swift: 'swift-1.5',
+}
+
+async function migrateDockerLaunch() {
+  const dir = sdk.volumes.main.subpath('state/strata/launch')
+  const source = join(dir, 'docker.json')
+  const contents = await readFile(source, 'utf8').catch(
+    (error: NodeJS.ErrnoException) => {
+      if (error.code !== 'ENOENT') throw error
+      return null
+    },
+  )
+  if (contents === null) return
+
+  let modelName: unknown
+  try {
+    modelName = JSON.parse(contents.replace(/^\uFEFF/, ''))?.model_name
+  } catch {
+    return
+  }
+
+  // A failed model switch can leave the configured preset ahead of the launch.
+  const owner = Object.entries(presets).find(([, { family, model }]) => {
+    const prefix = legacyModelNamePrefixes[family] ?? family
+    return modelName === `${prefix}-${model.toLowerCase()}`
+  })
+  if (!owner) return
+
+  await copyFile(
+    source,
+    join(dir, `${owner[0]}.json`),
+    constants.COPYFILE_EXCL,
+  ).catch((error: NodeJS.ErrnoException) => {
+    if (error.code !== 'EEXIST') throw error
+  })
+}
+
+const upstreamReleaseNotes =
+  'https://github.com/Niko1221/Strata/releases/tag/v0.2.32'
 
 export const current = VersionInfo.of({
   version: '0.2.32:0',
   releaseNotes: {
-    en_US:
-      "Updates Strata to 0.2.32. Qwen4-35B-A3B Compact now runs on Strata's main engine: the next start converts it once, which takes a few minutes and about 5 GB of disk space. New Compact downloads get the v3 build; a Compact you already have keeps working. Fixes Strata failing to start after Set Model picks a different model. Each model now keeps its own settings from the Web UI's Model settings card; settings saved there before this update have to be saved again.",
-    es_ES:
-      'Actualiza Strata a 0.2.32. Qwen4-35B-A3B Compact funciona ahora con el motor principal de Strata: el próximo inicio lo convierte una vez, lo que tarda unos minutos y ocupa unos 5 GB de disco. Las descargas nuevas de Compact reciben la versión v3; un Compact ya descargado sigue funcionando. Corrige que Strata no arrancara después de elegir otro modelo con «Establecer modelo». Cada modelo conserva ahora sus propios ajustes de la tarjeta Model settings de la interfaz web; los ajustes guardados ahí antes de esta actualización deben guardarse de nuevo.',
-    de_DE:
-      'Aktualisiert Strata auf 0.2.32. Qwen4-35B-A3B Compact läuft jetzt auf der Haupt-Engine von Strata: Der nächste Start wandelt es einmalig um, was einige Minuten dauert und etwa 5 GB Speicherplatz belegt. Neue Compact-Downloads erhalten Version v3; ein bereits geladenes Compact funktioniert weiter. Behebt, dass Strata nicht mehr startete, nachdem mit „Modell festlegen“ ein anderes Modell gewählt wurde. Jedes Modell behält jetzt seine eigenen Einstellungen aus der Karte „Model settings“ der Weboberfläche; dort vor diesem Update gespeicherte Einstellungen müssen erneut gespeichert werden.',
-    pl_PL:
-      'Aktualizuje Stratę do 0.2.32. Qwen4-35B-A3B Compact działa teraz na głównym silniku Straty: następne uruchomienie jednorazowo go konwertuje, co trwa kilka minut i zajmuje około 5 GB na dysku. Nowe pobrania Compact otrzymują wersję v3; już pobrany Compact nadal działa. Naprawia błąd, przez który Strata nie uruchamiała się po wybraniu innego modelu w akcji „Ustaw model”. Każdy model zachowuje teraz własne ustawienia z karty „Model settings” w interfejsie webowym; ustawienia zapisane tam przed tą aktualizacją trzeba zapisać ponownie.',
-    fr_FR:
-      'Met à jour Strata vers 0.2.32. Qwen4-35B-A3B Compact fonctionne désormais sur le moteur principal de Strata : le prochain démarrage le convertit une seule fois, ce qui prend quelques minutes et occupe environ 5 Go sur le disque. Les nouveaux téléchargements de Compact reçoivent la version v3 ; un Compact déjà téléchargé continue de fonctionner. Corrige l’échec du démarrage de Strata après le choix d’un autre modèle avec « Définir le modèle ». Chaque modèle conserve désormais ses propres réglages de la carte « Model settings » de l’interface web ; les réglages qui y ont été enregistrés avant cette mise à jour doivent être enregistrés à nouveau.',
+    en_US: `Fixes Strata failing to start after Set Model picks a different model. Each model now has its own Web UI model settings. Existing settings stay with the model they were saved for.
+
+Updates Strata to 0.2.32. If you already use Qwen4-35B-A3B Compact, free at least 9 GB where you store models before updating. The first start takes a few minutes to prepare Compact for the main engine. The resulting files use about 5 GB. New Compact downloads get v3; an installed v2 is kept.
+
+[Upstream release notes](${upstreamReleaseNotes})`,
+    es_ES: `Corrige que Strata no arrancara después de elegir otro modelo con «Establecer modelo». Cada modelo tiene sus propios ajustes en la interfaz web. Los ajustes existentes se conservan en el modelo para el que se guardaron.
+
+Actualiza Strata a 0.2.32. Si ya usas Qwen4-35B-A3B Compact, libera al menos 9 GB donde guardas los modelos antes de actualizar. El primer inicio tarda unos minutos en preparar Compact para el motor principal. Los archivos resultantes ocupan unos 5 GB. Las descargas nuevas de Compact reciben la versión v3; si ya tienes la v2, se conserva.
+
+[Notas de la versión de Strata](${upstreamReleaseNotes})`,
+    de_DE: `Behebt, dass Strata nach der Auswahl eines anderen Modells mit „Modell festlegen“ nicht mehr startete. Jedes Modell hat jetzt eigene Einstellungen in der Weboberfläche. Vorhandene Einstellungen bleiben beim Modell, für das sie gespeichert wurden.
+
+Aktualisiert Strata auf 0.2.32. Wenn Qwen4-35B-A3B Compact bereits in Gebrauch ist, vor dem Update am Speicherort der Modelle mindestens 9 GB freigeben. Beim ersten Start dauert es einige Minuten, bis Compact für die Haupt-Engine vorbereitet ist. Die erzeugten Dateien belegen etwa 5 GB. Neue Compact-Downloads erhalten Version v3; eine installierte v2 bleibt erhalten.
+
+[Versionshinweise von Strata](${upstreamReleaseNotes})`,
+    pl_PL: `Naprawia błąd, przez który Strata nie uruchamiała się po wybraniu innego modelu w akcji „Ustaw model”. Każdy model ma teraz własne ustawienia w interfejsie webowym. Dotychczasowe ustawienia pozostają przypisane do modelu, dla którego je zapisano.
+
+Aktualizuje Stratę do 0.2.32. Jeśli używasz już Qwen4-35B-A3B Compact, przed aktualizacją zwolnij co najmniej 9 GB w miejscu przechowywania modeli. Pierwsze uruchomienie trwa kilka minut, ponieważ Compact musi zostać przygotowany do pracy z głównym silnikiem. Utworzone pliki zajmują około 5 GB. Nowe pobrania Compact otrzymują wersję v3; zainstalowana wersja v2 pozostaje na dysku.
+
+[Informacje o wydaniu Straty](${upstreamReleaseNotes})`,
+    fr_FR: `Corrige l’échec du démarrage de Strata après le choix d’un autre modèle avec « Définir le modèle ». Chaque modèle dispose désormais de ses propres réglages dans l’interface web. Les réglages existants restent associés au modèle pour lequel ils ont été enregistrés.
+
+Met à jour Strata vers 0.2.32. Si vous utilisez déjà Qwen4-35B-A3B Compact, libérez au moins 9 Go sur le volume qui stocke les modèles avant la mise à jour. Le premier démarrage prend quelques minutes pour préparer Compact au moteur principal. Les fichiers générés occupent environ 5 Go. Les nouveaux téléchargements de Compact reçoivent la version v3 ; une version v2 déjà installée est conservée.
+
+[Notes de version de Strata](${upstreamReleaseNotes})`,
   },
   migrations: {
-    up: async ({ effects }) => {},
+    up: migrateDockerLaunch,
     down: IMPOSSIBLE,
   },
 })

@@ -294,9 +294,7 @@ export const main = sdk.setupMain(async ({ effects }) => {
         // The engine releases tens of GB of page-locked RAM on SIGTERM.
         sigtermTimeout: 180_000,
         env: {
-          // One saved launch per model. Strata refuses to start a model from a
-          // launch that belongs to another one (exit 6), and without PRESET
-          // the entrypoint saves every model's launch as "docker".
+          // Preset IDs are stable Strata slugs.
           PRESET: store.preset,
           FAMILY: preset.family,
           MODEL: preset.model,
