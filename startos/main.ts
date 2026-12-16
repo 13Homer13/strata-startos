@@ -121,6 +121,21 @@ server {
 }
 `
 
+// Strata's one-time move of an installed `.strata` tier to the main engine, made
+// from the files on disk. `strata launch` starts such a tier on the engine in
+// its run settings, which the CUDA image no longer has, and never moves it. The
+// command exits 0 whatever happened, so ask again: while the move is still
+// needed (too little free space, say) this fails, and StartOS retries it.
+const moveToMainEngine = `
+strata=/opt/strata/terminal/bin/strata
+needed() {
+  "$strata" models move-to-main --config "$1" --check --output json | grep -q '"needed": *true'
+}
+[ -f "$1" ] && needed "$1" || exit 0
+"$strata" models move-to-main --config "$1"
+! needed "$1"
+`
+
 const visionValues: Record<string, string> = {
   no: 'off',
   yes: 'gpu',
@@ -183,7 +198,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
       i18n('No Web UI password. Run the "Set Web UI Password" action.'),
     )
 
-  const preset = presets[store.preset]
+  const presetId = store.preset
+  const preset = presets[presetId]
   const config = sdk.volumes.main.subpath(`${installDir}/${configFile(preset)}`)
   const isSetUp = async (models: string) =>
     (await access(config).then(
@@ -270,6 +286,8 @@ export const main = sdk.setupMain(async ({ effects }) => {
       return { cancel: false }
     })
 
+  const mayNeedMove = qwen4StrataTiers.includes(presetId)
+
   return sdk.Daemons.of(effects)
     .addOneshot('confine-model-mount', () => {
       if (!store.modelVolume) return null
@@ -282,6 +300,22 @@ export const main = sdk.setupMain(async ({ effects }) => {
           },
         },
         requires: [],
+      }
+    })
+    .addOneshot('move-to-main-engine', () => {
+      if (!mayNeedMove) return null
+      return {
+        subcontainer: strataSub,
+        exec: {
+          command: [
+            'sh',
+            '-c',
+            moveToMainEngine,
+            'move-to-main-engine',
+            `/data/${installDir}/${configFile(preset)}`,
+          ],
+        },
+        requires: store.modelVolume ? ['confine-model-mount'] : [],
       }
     })
     .addDaemon('primary', {
@@ -349,7 +383,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
           }
         },
       },
-      requires: store.modelVolume ? ['confine-model-mount'] : [],
+      requires: [
+        ...(store.modelVolume ? (['confine-model-mount'] as const) : []),
+        ...(mayNeedMove ? (['move-to-main-engine'] as const) : []),
+      ],
     })
     .addDaemon('web-ui', {
       subcontainer: nginxSub,

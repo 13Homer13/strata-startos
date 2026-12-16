@@ -173,6 +173,13 @@ page-locks part of it. The first start on a new engine version is the exception:
 name an engine folder the image doesn't have and runs setup again. Completed model files with `.done` markers are
 reused; setup downloads missing files and prepares the pack before loading.
 
+A Compact installed before 0.2.32 has run settings for an engine the image no longer has (`strata-q4-lite`), which
+the entrypoint neither drops nor converts. Before Strata starts with Compact selected, the `move-to-main-engine`
+oneshot runs upstream's `strata models move-to-main` on them: a few minutes, once, with nothing downloaded. It needs
+about 10 GB free where the models are stored and leaves about 6.5 GB in `main/compact/`, more than a fresh setup with
+pictures off, because it also converts the picture reader those installs have. Until the move works, Strata waits and
+the oneshot is retried; the logs say why. Once the cause is gone (space freed, say), the next retry goes on by itself.
+
 Upstream's setup measures RAM from `/proc/meminfo`, which is the whole server's.
 
 ## Actions
