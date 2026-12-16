@@ -56,8 +56,10 @@ The entrypoint runs `strata launch --no-tui --access lan` with the settings belo
 the model's ID in `store.json` (`PRESET`, e.g. `qwen4-ud-q5_k_xl`). Each model needs its own: Strata exits with code 6
 ("The saved launch at … belongs to …") when a saved launch is reused for another model. Launch sets the model up
 (download, pack, run settings) whenever the selected size has no run settings, then starts the server and stays up until
-SIGTERM, when it runs `strata launch --stop` to unload the model. The engine
-is part of the image (`/opt/strata/components/engine/`), so a start never compiles or downloads one.
+SIGTERM, when it runs `strata launch --stop` to unload the model. An
+engine is part of the image (`/opt/strata/components/`), and a start never compiles one. When upstream has published a
+newer engine, `strata launch` downloads it (about 0.6 GB for Qwen4). It lands in the container, not on `main`, so every
+start downloads it again until the image ships it.
 
 ## Volume and Data Layout
 
