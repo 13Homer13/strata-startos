@@ -45,37 +45,46 @@ async function migrateDockerLaunch() {
   })
 }
 
-const upstreamReleaseNotes =
-  'https://github.com/Niko1221/Strata/releases/tag/v0.2.32'
+const upstreamReleaseNotes = 'https://github.com/Niko1221/Strata/releases'
 
 export const current = VersionInfo.of({
-  version: '0.2.32:0',
+  version: '0.2.38:0',
   releaseNotes: {
-    en_US: `Fixes Strata failing to start after Set Model picks a different model. Each model now has its own Web UI model settings. Existing settings stay with the model they were saved for.
+    en_US: `Updates Strata to 0.2.38.
 
-Updates Strata to 0.2.32. If you already use Qwen4-35B-A3B Compact, free at least 10 GB where you store models before updating. The first start takes a few minutes to prepare Compact for the main engine. The resulting files use about 6.5 GB. New Compact downloads get v3; an installed v2 is kept.
+Adds NemoChonk-Nano-95B-A7B to Set Model, in two builds: Compact (38 GB download) and Ultra (51 GB). The engine keeps the parts of the model that do not fit the graphics card in RAM, so it also runs on cards with 8 GB of video memory when the server has enough RAM.
 
-[Upstream release notes](${upstreamReleaseNotes})`,
-    es_ES: `Corrige que Strata no arrancara después de elegir otro modelo con «Establecer modelo». Cada modelo tiene sus propios ajustes en la interfaz web. Los ajustes existentes se conservan en el modelo para el que se guardaron.
+Adds Muse-Glimmer-1.5-30B in four sizes, from IQ2_XS (11 GB download) to IQ3_S (13.4 GB). On cards under 12 GB part of it runs on the CPU, which is slower.
 
-Actualiza Strata a 0.2.32. Si ya usas Qwen4-35B-A3B Compact, libera al menos 10 GB donde guardas los modelos antes de actualizar. El primer inicio tarda unos minutos en preparar Compact para el motor principal. Los archivos resultantes ocupan unos 6,5 GB. Las descargas nuevas de Compact reciben la versión v3; si ya tienes la v2, se conserva.
+[Upstream release notes for 0.2.33 to 0.2.38](${upstreamReleaseNotes})`,
+    es_ES: `Actualiza Strata a 0.2.38.
 
-[Notas de la versión de Strata](${upstreamReleaseNotes})`,
-    de_DE: `Behebt, dass Strata nach der Auswahl eines anderen Modells mit „Modell festlegen“ nicht mehr startete. Jedes Modell hat jetzt eigene Einstellungen in der Weboberfläche. Vorhandene Einstellungen bleiben beim Modell, für das sie gespeichert wurden.
+Añade NemoChonk-Nano-95B-A7B a «Establecer modelo», en dos versiones: Compact (descarga de 38 GB) y Ultra (51 GB). El motor guarda en la RAM las partes del modelo que no caben en la tarjeta gráfica, así que también funciona con tarjetas de 8 GB de memoria de vídeo si el servidor tiene suficiente RAM.
 
-Aktualisiert Strata auf 0.2.32. Wenn Qwen4-35B-A3B Compact bereits in Gebrauch ist, vor dem Update am Speicherort der Modelle mindestens 10 GB freigeben. Beim ersten Start dauert es einige Minuten, bis Compact für die Haupt-Engine vorbereitet ist. Die erzeugten Dateien belegen etwa 6,5 GB. Neue Compact-Downloads erhalten Version v3; eine installierte v2 bleibt erhalten.
+Añade Muse-Glimmer-1.5-30B en cuatro tamaños, desde IQ2_XS (descarga de 11 GB) hasta IQ3_S (13,4 GB). En tarjetas de menos de 12 GB, una parte se ejecuta en la CPU, que es más lenta.
 
-[Versionshinweise von Strata](${upstreamReleaseNotes})`,
-    pl_PL: `Naprawia błąd, przez który Strata nie uruchamiała się po wybraniu innego modelu w akcji „Ustaw model”. Każdy model ma teraz własne ustawienia w interfejsie webowym. Dotychczasowe ustawienia pozostają przypisane do modelu, dla którego je zapisano.
+[Notas de las versiones 0.2.33 a 0.2.38 de Strata](${upstreamReleaseNotes})`,
+    de_DE: `Aktualisiert Strata auf 0.2.38.
 
-Aktualizuje Stratę do 0.2.32. Jeśli używasz już Qwen4-35B-A3B Compact, przed aktualizacją zwolnij co najmniej 10 GB w miejscu przechowywania modeli. Pierwsze uruchomienie trwa kilka minut, ponieważ Compact musi zostać przygotowany do pracy z głównym silnikiem. Utworzone pliki zajmują około 6,5 GB. Nowe pobrania Compact otrzymują wersję v3; zainstalowana wersja v2 pozostaje na dysku.
+Fügt NemoChonk-Nano-95B-A7B zu „Modell festlegen“ hinzu, in zwei Varianten: Compact (38 GB Download) und Ultra (51 GB). Die Engine hält die Teile des Modells, die nicht in die Grafikkarte passen, im RAM. Daher läuft es auch auf Karten mit 8 GB Grafikspeicher, wenn der Server genug RAM hat.
 
-[Informacje o wydaniu Straty](${upstreamReleaseNotes})`,
-    fr_FR: `Corrige l’échec du démarrage de Strata après le choix d’un autre modèle avec « Définir le modèle ». Chaque modèle dispose désormais de ses propres réglages dans l’interface web. Les réglages existants restent associés au modèle pour lequel ils ont été enregistrés.
+Fügt Muse-Glimmer-1.5-30B in vier Größen hinzu, von IQ2_XS (11 GB Download) bis IQ3_S (13,4 GB). Auf Karten unter 12 GB läuft ein Teil auf der CPU, was langsamer ist.
 
-Met à jour Strata vers 0.2.32. Si vous utilisez déjà Qwen4-35B-A3B Compact, libérez au moins 10 Go sur le volume qui stocke les modèles avant la mise à jour. Le premier démarrage prend quelques minutes pour préparer Compact au moteur principal. Les fichiers générés occupent environ 6,5 Go. Les nouveaux téléchargements de Compact reçoivent la version v3 ; une version v2 déjà installée est conservée.
+[Versionshinweise von Strata 0.2.33 bis 0.2.38](${upstreamReleaseNotes})`,
+    pl_PL: `Aktualizuje Stratę do 0.2.38.
 
-[Notes de version de Strata](${upstreamReleaseNotes})`,
+Dodaje NemoChonk-Nano-95B-A7B do akcji „Ustaw model” w dwóch wersjach: Compact (38 GB do pobrania) i Ultra (51 GB). Silnik trzyma w RAM te części modelu, które nie mieszczą się na karcie graficznej, więc model działa też na kartach z 8 GB pamięci wideo, jeśli serwer ma dość RAM.
+
+Dodaje Muse-Glimmer-1.5-30B w czterech rozmiarach, od IQ2_XS (11 GB do pobrania) do IQ3_S (13,4 GB). Na kartach poniżej 12 GB część modelu działa na CPU, co jest wolniejsze.
+
+[Informacje o wydaniach Straty od 0.2.33 do 0.2.38](${upstreamReleaseNotes})`,
+    fr_FR: `Met à jour Strata vers 0.2.38.
+
+Ajoute NemoChonk-Nano-95B-A7B à « Définir le modèle », en deux versions : Compact (38 Go à télécharger) et Ultra (51 Go). Le moteur garde en RAM les parties du modèle qui ne tiennent pas sur la carte graphique : il fonctionne donc aussi avec 8 Go de mémoire vidéo si le serveur a assez de RAM.
+
+Ajoute Muse-Glimmer-1.5-30B en quatre tailles, d’IQ2_XS (11 Go à télécharger) à IQ3_S (13,4 Go). Sur les cartes de moins de 12 Go, une partie tourne sur le CPU, ce qui est plus lent.
+
+[Notes de version de Strata 0.2.33 à 0.2.38](${upstreamReleaseNotes})`,
   },
   migrations: {
     up: migrateDockerLaunch,

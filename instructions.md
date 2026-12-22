@@ -28,9 +28,12 @@ Any model name works.
    at code, but weaker at everything else. Pick the context by what you'll use it for: 32K is enough for chatting, but
    coding agents such as opencode need **128K** (their instructions alone take about 10K tokens). 256K is there for
    very long sessions and needs much more memory.
-   **Qwen4-35B-A3B** (Compact or an Unsloth GGUF build) and **Inkling-2-Mini** (SQ-20, SQ-15, SQ-10) are also on
-   the list. Sizes this server has far too little RAM for are greyed out; the rest you can still pick, and a model
-   that does not fit runs more slowly from disk. Compact is designed for a 12–16 GB graphics
+   **Qwen4-35B-A3B** (Compact or an Unsloth GGUF build), **Inkling-2-Mini** (SQ-20, SQ-15, SQ-10) and
+   **NemoChonk-Nano-95B-A7B** (Compact or Ultra) are also on the list. NemoChonk is the largest: it keeps what does
+   not fit the graphics card in RAM, so Compact wants about 40 GB of video memory and RAM together, Ultra about 51 GB.
+   **Muse-Glimmer-1.5-30B** (IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S) is an 11–13 GB download; on a card under 12 GB part of
+   it runs on the CPU and answers more slowly, so take IQ2_XS there. Sizes this server has far too little RAM for are greyed out; the rest you can still pick, and a model
+   that does not fit runs more slowly from disk. Qwen4 Compact is designed for a 12–16 GB graphics
    card. If a model does not load, try a smaller model or shorter context.
 4. Start Strata. The first start downloads the weights (roughly 11–84 GB, plus any extra files) and prepares the
    model, which can take hours. The

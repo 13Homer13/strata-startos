@@ -22,7 +22,14 @@ type NamedModelFiles = {
 }
 
 export type Preset = {
-  family: 'qwen' | 'swift' | 'coder' | 'qwen4-35b-a3b' | 'inkling-2-mini'
+  family:
+    | 'qwen'
+    | 'swift'
+    | 'coder'
+    | 'qwen4-35b-a3b'
+    | 'inkling-2-mini'
+    | 'nemochonk'
+    | 'glimmer'
   model: string
   ramGB: number
 } & (
@@ -82,7 +89,41 @@ const inkling = (file: string, bytes: number): NamedModelFiles => ({
   sidecars: ['Inkling-2-Mini-Vision-v2.strata', 'dflash2.safetensors'],
 })
 
-// Match setup.py, qwen4_family.py, and inkling_family.py in the pinned image.
+// Ultra and Compact share the picture reader, the draft layer and the
+// tokenizer folder. setup.py fetches the first two only when Images or drafting
+// is on, and the tokenizer files into `tokenizer/` beside the packs.
+const nemochonk = (file: string, bytes: number): NamedModelFiles => ({
+  weights: [{ [file]: bytes }],
+  sidecars: [
+    'NemoChonk-Nano-95B-A7B-Vision.strata',
+    'NemoChonk-Nano-95B-A7B-DMTP5.strata',
+    'tokenizer/tekken.json',
+    'tokenizer/tokenizer.json',
+    'tokenizer/chat_template.jinja',
+    'tokenizer/generation_config.json',
+  ],
+  // The tokenizer files serve reads, which setup writes from the ones above.
+  prepared: ['tokenizer-serve'],
+})
+
+// The four GSQ-RCO builds share the picture reader and the DFlash-2 drafter.
+// setup.py fetches the reader only with Images on, and the drafter only when
+// its plan drafts on this card.
+const glimmer = (model: string, bytes: number) => ({
+  family: 'glimmer' as const,
+  model: `GSQ-RCO-${model}`,
+  ramGB: Math.ceil(bytes / 1e9),
+  namedFiles: {
+    weights: [{ [`Muse-Glimmer-1.5-30B-GSQ-RCO-${model}.gguf`]: bytes }],
+    sidecars: [
+      'mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf',
+      'dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf',
+    ],
+  } satisfies NamedModelFiles,
+})
+
+// Match setup.py, qwen4_family.py, inkling_family.py, nemochonk_family.py and
+// glimmer_family.py in the pinned image.
 export const presets = {
   iq2_xs: { family: 'qwen', model: 'IQ2_XS', ramGB: 48, downloadGB: 68 },
   q2_0: { family: 'qwen', model: 'Q2_0', ramGB: 48, downloadGB: 66 },
@@ -144,6 +185,30 @@ export const presets = {
     ramGB: 11,
     namedFiles: inkling('Inkling-2-Mini-SQ-10.strata', 10_471_526_400),
   },
+  // The engine keeps the experts that do not fit the card in RAM, so the RAM
+  // figure is the pack's size, as for the Qwen4 GGUF builds.
+  'nemochonk-compact': {
+    family: 'nemochonk',
+    model: 'Compact',
+    ramGB: 39,
+    namedFiles: nemochonk(
+      'NemoChonk-Nano-95B-A7B-Compact.strata',
+      38_153_666_560,
+    ),
+  },
+  'nemochonk-ultra': {
+    family: 'nemochonk',
+    model: 'Ultra',
+    ramGB: 51,
+    namedFiles: nemochonk(
+      'NemoChonk-Nano-95B-A7B-Ultra.strata',
+      50_699_124_736,
+    ),
+  },
+  'glimmer-iq2_xs': glimmer('IQ2_XS', 10_989_277_440),
+  'glimmer-iq2_s': glimmer('IQ2_S', 11_805_729_024),
+  'glimmer-iq3_xxs': glimmer('IQ3_XXS', 12_627_774_976),
+  'glimmer-iq3_s': glimmer('IQ3_S', 13_442_362_880),
 } as const satisfies Record<string, Preset>
 
 export type PresetId = keyof typeof presets

@@ -26,8 +26,9 @@ Take the highest version that `ghcr.io/niko1221/strata` actually lists (the imag
 2. Diff upstream's container contract between the two tags: `tools/docker/entrypoint.sh` (`docker/entrypoint.sh` before
    0.2.16; env vars, the `/data` layout, the legacy-volume moves) and `docs/DOCKER.md` (Settings, the minimum driver).
    Carry any change into `startos/main.ts`, and `dataDir`/`installDir` in `startos/utils.ts`.
-3. Check `MODELS` and `FAMILIES` in the image's `setup.py` (`terminal/setup.py` in the source, `setup.py` before 0.2.16)
-   against `presets` in `startos/utils.ts`: sizes, RAM floors, download sizes, shard counts and tags. One way is to print
+3. Check `MODELS` and `FAMILIES` in the image's `setup.py` (`terminal/setup.py` in the source, `setup.py` before
+   0.2.16), and the pins in `strata_control/qwen4_family.py`, `inkling_family.py`, `nemochonk_family.py` (`FILES`, `TOKENIZER_NEEDED`) and
+   `glimmer_family.py` (`GSQ_FILES`), against `presets` in `startos/utils.ts`: sizes, RAM floors, download sizes, shard counts and tags. One way is to print
    them from the image:
    `docker run --rm --entrypoint /opt/strata/terminal/python/bin/python3 -w /opt/strata/terminal <image> -c 'import setup; print(setup.MODELS)'`.
    Diff `HF_REVISIONS` and the associated hash tables too. Check the download and `.done` handling before claiming

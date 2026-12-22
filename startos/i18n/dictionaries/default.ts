@@ -105,6 +105,12 @@ const dict = {
   'Inkling-2-Mini SQ-20 (best quality)': 91,
   'Inkling-2-Mini SQ-15': 92,
   'Inkling-2-Mini SQ-10 (smallest)': 93,
+  'NemoChonk-Nano-95B-A7B Compact (smaller build)': 112,
+  'NemoChonk-Nano-95B-A7B Ultra (best quality)': 113,
+  'Muse-Glimmer-1.5-30B IQ2_XS (smallest, for 8–12 GB cards)': 114,
+  'Muse-Glimmer-1.5-30B IQ2_S': 115,
+  'Muse-Glimmer-1.5-30B IQ3_XXS': 116,
+  'Muse-Glimmer-1.5-30B IQ3_S (Strata’s default, for 16–24 GB cards)': 117,
 
   // main.ts
   'The web server in front of Strata is not answering, so the Web UI and the API are unreachable. Restart Strata; if it happens again, check the logs.': 81,

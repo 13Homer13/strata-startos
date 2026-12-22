@@ -44,6 +44,16 @@ export const presetLabels: Record<PresetId, string> = {
   'inkling-sq-20': i18n('Inkling-2-Mini SQ-20 (best quality)'),
   'inkling-sq-15': i18n('Inkling-2-Mini SQ-15'),
   'inkling-sq-10': i18n('Inkling-2-Mini SQ-10 (smallest)'),
+  'nemochonk-compact': i18n('NemoChonk-Nano-95B-A7B Compact (smaller build)'),
+  'nemochonk-ultra': i18n('NemoChonk-Nano-95B-A7B Ultra (best quality)'),
+  'glimmer-iq2_xs': i18n(
+    'Muse-Glimmer-1.5-30B IQ2_XS (smallest, for 8–12 GB cards)',
+  ),
+  'glimmer-iq2_s': i18n('Muse-Glimmer-1.5-30B IQ2_S'),
+  'glimmer-iq3_xxs': i18n('Muse-Glimmer-1.5-30B IQ3_XXS'),
+  'glimmer-iq3_s': i18n(
+    'Muse-Glimmer-1.5-30B IQ3_S (Strata’s default, for 16–24 GB cards)',
+  ),
 }
 
 const inputSpec = InputSpec.of({
