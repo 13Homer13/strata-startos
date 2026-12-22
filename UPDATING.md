@@ -28,14 +28,16 @@ Take the highest version that `ghcr.io/niko1221/strata` actually lists (the imag
    Carry any change into `startos/main.ts`, and `dataDir`/`installDir` in `startos/utils.ts`.
 3. Check `MODELS` and `FAMILIES` in the image's `setup.py` (`terminal/setup.py` in the source, `setup.py` before
    0.2.16), and the pins in `strata_control/qwen4_family.py`, `inkling_family.py`, `nemochonk_family.py` (`FILES`, `TOKENIZER_NEEDED`) and
-   `glimmer_family.py` (`GSQ_FILES`), against `presets` in `startos/utils.ts`: sizes, RAM floors, download sizes, shard counts and tags. One way is to print
-   them from the image:
+   `glimmer_family.py` (`GSQ_FILES`), against `presets` in `startos/utils.ts`: sizes, RAM floors, download sizes,
+   shard counts and tags. NemoChonk and Muse-Glimmer use `MIN_RAM_GIB` from their respective `*_fit.py` modules, not
+   the size of the weights. One way to print the main catalog from the image is:
    `docker run --rm --entrypoint /opt/strata/terminal/python/bin/python3 -w /opt/strata/terminal <image> -c 'import setup; print(setup.MODELS)'`.
    Diff `HF_REVISIONS` and the associated hash tables too. Check the download and `.done` handling before claiming
    in the release notes that an update re-downloads an existing model. For presets that share a family folder, also
    check the file pins, alternative downloads and prepared paths in the family's installer against `namedFiles`.
 4. Check that the nginx `sub_filter` targets in `startos/main.ts` still exist in the image's
    `/opt/strata/terminal/serve/web/` (`</head>`, the `strata.apikey` localStorage key, the `#api-key` field).
+   Check whether Glimmer still needs the `STRATA_SET` override in `startos/main.ts` to honor Images off with a cached projector.
 5. If an engine program is gone from the image, check how an installed model that names it in its run settings gets
    moved: `strata launch` does not do it. Test it by updating a package that already has the model, as a fresh
    download is set up for the new engine. `move-to-main-engine` in `startos/main.ts` does this for Compact.

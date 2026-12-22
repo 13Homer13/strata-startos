@@ -159,6 +159,13 @@ const effectiveVision = (presetId: PresetId | null, vision: string) => {
   return requested
 }
 
+// Glimmer can reuse a cached projector with Images off.
+// An empty mmproj clears the saved preset's override.
+const glimmerVisionOverrides = (vision: string) =>
+  vision === 'off'
+    ? 'mmproj=off vision-mode=off'
+    : `mmproj= vision-mode=${vision}`
+
 // /health answers without a key as soon as the server listens, which is before
 // the model has loaded.
 const modelLoaded = async (): Promise<boolean | null> => {
@@ -347,6 +354,10 @@ export const main = sdk.setupMain(async ({ effects }) => {
           MODEL: preset.model,
           CONTEXT: store.context,
           VISION: store.vision,
+          STRATA_SET:
+            preset.family === 'glimmer'
+              ? glimmerVisionOverrides(store.vision)
+              : '',
           PORT: String(strataPort),
           // Replaces the key saved in the preset on every start.
           API_KEY: apiKey,

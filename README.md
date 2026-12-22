@@ -86,7 +86,7 @@ family folder). Compact also downloads its own unused picture reader (`Qwen4-35B
 v2 Compact (11.5 GB, from before 0.2.30) is kept; new downloads are v3 (15.3 GB). NemoChonk-Nano-95B-A7B's Compact
 and Ultra packs are 38.2 and 50.7 GB. They share the family folder's `tokenizer/` (about 56 MB), the picture reader
 (`NemoChonk-Nano-95B-A7B-Vision.strata`, 1.7 GB), which setup fetches only with Images on, and the DMTP-5 draft layer
-(1.1 GB), which it fetches only when drafting is on (upstream's default is off on NVIDIA). Muse-Glimmer-1.5-30B's
+(1.1 GB), which it fetches only when the selected card and plan enable drafting. Muse-Glimmer-1.5-30B's
 four GSQ-RCO GGUFs are 11.0–13.4 GB; they share a 2.1 GB picture reader (`mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf`),
 fetched only with Images on, and a 1.6 GB DFlash-2 drafter (`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`), fetched only
 when setup's plan drafts on this card. Switching sizes accumulates files
@@ -118,12 +118,13 @@ The package owns two JSON files. Strata's own config files are written by upstre
   from the file above, plus what the web app's **Model settings** card saves (`fit_max_tokens`, sampling defaults, …;
   the earlier file is kept as `.bak`). Strata carries supported settings into that model's next start, including after
   a context change. On upgrade, the legacy shared `docker.json` seeds only the launch of its recorded model and
-  does not replace an existing per-model file.
+  does not replace an existing per-model file. This conversion runs only when crossing 0.2.32.
 
 Settings reach Strata as environment variables on every start (`PRESET`, `FAMILY`, `MODEL`, `CONTEXT`, `VISION`,
 `PORT`, `API_KEY`). The entrypoint turns them into `strata launch` flags and saves them into the model's launch preset.
-`VISION` is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). `API_KEY` replaces the preset's key on every
-start, so a new key needs no setup run, only a restart.
+`VISION` is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). With 0.2.38, the wrapper also passes a
+Glimmer engine override so Off leaves a previously downloaded picture reader on disk without loading it.
+`API_KEY` replaces the preset's key on every start, so a new key needs no setup run, only a restart.
 
 ## Dependencies
 
@@ -207,8 +208,10 @@ Five actions, all safe to run in any state.
   figure exceeds `MemTotal` divided by `minRamFraction` (0.7) — about 1.4 times `MemTotal` — is greyed out and cannot
   be chosen; one that merely exceeds `MemTotal` is marked "more RAM than this server has" but stays selectable, and
   so does the size already in use, so a server that lost memory is never locked out of its own model. A model may
-  load more slowly from disk or fail to load, depending on the context and available memory. A size whose shards all
-  carry setup's `.done` mark (Qwen4, Inkling, NemoChonk and Muse-Glimmer: whose required weights are whole at a pinned size) is labelled
+  load more slowly from disk or fail to load, depending on the context and available memory. NemoChonk and
+  Muse-Glimmer show the upstream host RAM minimum, not the total memory needed for their weights. Strata places
+  their weights at launch based on available RAM and video memory. A size whose shards all carry setup's `.done`
+  mark (Qwen4, Inkling, NemoChonk and Muse-Glimmer: whose required weights are whole at a pinned size) is labelled
   "downloaded"; otherwise the action shows an estimated weight download. Qwen4 GGUF reads images on the CPU with
   either On setting; Compact ignores Images but saves the preference for other models. A change to the selected model
   or its effective settings restarts Strata. Old sizes stay on disk.

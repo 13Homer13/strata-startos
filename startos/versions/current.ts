@@ -1,49 +1,4 @@
 import { IMPOSSIBLE, VersionInfo } from '@start9labs/start-sdk'
-import { constants } from 'node:fs'
-import { copyFile, readFile } from 'node:fs/promises'
-import { join } from 'node:path'
-import { sdk } from '../sdk'
-import { type Preset, presets } from '../utils'
-
-const legacyModelNamePrefixes: Partial<Record<Preset['family'], string>> = {
-  qwen: 'qwen3.8-flash-next',
-  coder: 'qwen3.8-flash-next-coder',
-  swift: 'swift-1.5',
-}
-
-async function migrateDockerLaunch() {
-  const dir = sdk.volumes.main.subpath('state/strata/launch')
-  const source = join(dir, 'docker.json')
-  const contents = await readFile(source, 'utf8').catch(
-    (error: NodeJS.ErrnoException) => {
-      if (error.code !== 'ENOENT') throw error
-      return null
-    },
-  )
-  if (contents === null) return
-
-  let modelName: unknown
-  try {
-    modelName = JSON.parse(contents.replace(/^\uFEFF/, ''))?.model_name
-  } catch {
-    return
-  }
-
-  // A failed model switch can leave the configured preset ahead of the launch.
-  const owner = Object.entries(presets).find(([, { family, model }]) => {
-    const prefix = legacyModelNamePrefixes[family] ?? family
-    return modelName === `${prefix}-${model.toLowerCase()}`
-  })
-  if (!owner) return
-
-  await copyFile(
-    source,
-    join(dir, `${owner[0]}.json`),
-    constants.COPYFILE_EXCL,
-  ).catch((error: NodeJS.ErrnoException) => {
-    if (error.code !== 'EEXIST') throw error
-  })
-}
 
 const upstreamReleaseNotes = 'https://github.com/Niko1221/Strata/releases'
 
@@ -87,7 +42,7 @@ Ajoute Muse-Glimmer-1.5-30B en quatre tailles, d’IQ2_XS (11 Go à télécharge
 [Notes de version de Strata 0.2.33 à 0.2.38](${upstreamReleaseNotes})`,
   },
   migrations: {
-    up: migrateDockerLaunch,
+    up: async () => {},
     down: IMPOSSIBLE,
   },
 })
