@@ -126,9 +126,8 @@ The package owns two JSON files. Strata's own config files are written by upstre
 Settings reach Strata as environment variables on every start (`PRESET`, `FAMILY`, `MODEL`, `CONTEXT`, `VISION`,
 `PORT`, `API_KEY`). The entrypoint turns them into `strata launch` flags and saves them into the model's launch preset.
 `VISION` is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). The wrapper also passes a
-Glimmer engine override so Off leaves a previously downloaded picture reader on disk without loading it. For DeepSeek,
-which has no such override and loads any reader it finds beside the weights, the package renames the file to
-`mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf.off` before a start with Images off, and back before one with Images on.
+Glimmer engine override so Off leaves a previously downloaded picture reader on disk without loading it. DeepSeek's
+launcher and engine honor `VISION=off` even with the picture reader cached.
 `API_KEY` replaces the preset's key on every start, so a new key needs no setup run, only a restart.
 
 ## Dependencies
@@ -250,8 +249,8 @@ None returns unless the file is emptied by hand.
 Two checks, listed in this order. A third, **Model Storage**, replaces both when the chosen shared volume cannot be used.
 
 **Strata API** (`primary`, 15-minute grace period). It asks Strata's `GET /health` (no key needed) whether the model
-is `loaded`. While the server is not answering and the selected size has no run settings, setup is running, and the
-check reads the selected build's downloads under `Strata-data/models/` to say how far it is:
+is `loaded`. While the server is not answering and the selected size lacks run settings or weights on the active
+storage, the check reads that build's downloads under `Strata-data/models/` to show progress:
 
 - **Loading — "Downloading the model: X of Y GB (Z%)"**: bytes on disk, including allocated bytes in sparse `.part`
   files. For Qwen4 Compact the total follows the PLE table once its download is visible. The logs print a progress
@@ -264,6 +263,8 @@ check reads the selected build's downloads under `Strata-data/models/` to say ho
   `the engine stopped unexpectedly` or an OOM kill, which mean the server does not have enough free RAM for that
   size — pick a smaller one.
 - **Success**: `/health` on port 8082 reports `loaded: true`.
+
+A DeepSeek start with missing weights discards the generated run settings to resume setup. The saved launch stays.
 
 **Web UI** (`web-ui`): nginx listening on 8080, since every browser and app goes through it.
 

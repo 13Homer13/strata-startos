@@ -133,11 +133,6 @@ const glimmer = (quant: string, bytes: number) => {
   }
 }
 
-// serve loads this file whenever it lies beside the weights, even with Images off
-// (dsv41_kind.py), so main.ts renames it away while they are off.
-export const deepseekReader = 'mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf'
-export const deepseekReaderOff = `${deepseekReader}.off`
-
 // Five shards per build. The builds share the Engram table, which is as large as
 // a build and so counts as weights here, the DSpark-3 drafter, and the picture
 // reader, which setup.py fetches only with Images on.
@@ -160,8 +155,7 @@ const deepseek = (
       ],
       sidecars: [
         'dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf',
-        deepseekReader,
-        deepseekReaderOff,
+        'mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf',
       ],
     } satisfies NamedModelFiles,
   }
