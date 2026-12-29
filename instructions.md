@@ -32,11 +32,14 @@ Any model name works.
    **NemoChonk-Nano-95B-A7B** (Compact or Ultra) are also on the list. NemoChonk is the largest: it keeps what does
    not fit the graphics card in RAM, so Compact wants about 40 GB of video memory and RAM together, Ultra about 51 GB.
    **Muse-Glimmer-1.5-30B** (IQ2_XS, IQ2_S, IQ3_XXS, IQ3_S) is an 11–13 GB download; on a card under 12 GB part of
-   it runs on the CPU and answers more slowly, so take IQ2_XS there. For NemoChonk and Muse-Glimmer, the RAM figure
+   it runs on the CPU and answers more slowly, so take IQ2_XS there.
+   **DeepSeek-V4.1-Flash** (IQ1_S, IQ1_M, IQ2_XXS) is by far the largest: a 225–260 GB download, for a graphics card
+   with 12 GB or more and at least 64 GB of RAM. With less than
+   about 128 GB of RAM, part of the model may be read from disk while it answers, which is slow. If you're not sure, take IQ1_S. For NemoChonk, Muse-Glimmer and DeepSeek, the RAM figure
    in Set Model is the minimum for the server itself. Whether a build fits also depends on the graphics card and
    context. Sizes this server has far too little RAM for are greyed out. Qwen4 Compact is designed for a 12–16 GB
    graphics card. If a model does not load, try a smaller model or shorter context.
-4. Start Strata. The first start downloads the weights (roughly 11–84 GB, plus any extra files) and prepares the
+4. Start Strata. The first start downloads the weights (roughly 11–84 GB, or up to 260 GB for DeepSeek, plus any extra files) and prepares the
    model, which can take hours. The
    **Strata API** check shows how much is downloaded, then that the model is being prepared, then that it is loading.
    The logs print the download's progress every 10%.

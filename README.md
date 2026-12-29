@@ -65,10 +65,10 @@ start downloads it again until the image ships it.
 
 Two volumes. `main` holds everything Strata downloads and prepares, except model files the user keeps on a shared volume; `public` holds the API key.
 
-| Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
-| -------- | ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `main`   | `/data` in `strata-sub` | `Strata-data/models/<SIZE>/` (GGUF shards of the Qwen3.8 sizes, Swift and Coder) or `Strata-data/models/qwen4-35b-a3b/`, `Strata-data/models/inkling-2-mini/`, `Strata-data/models/nemochonk/` and `Strata-data/models/glimmer/` (one folder per family, named files), `Strata-data/packs/<size>/` (prepared packs), `Strata-data/mtp/` (draft layer), `Strata-data/dflash2/` (DFlash2 drafter, about 0.8 GB), `install/strata-<tag>.json` (each model's run settings, plus its `.log`), `state/` (each model's saved launch in `strata/launch/<preset>.json`, tuning, a copy of the key), `config/` (the launch presets, in `strata/launch-presets/<preset>.json`, and the Terminal's own settings) and `home/` (the Terminal's own), `startos/store.json` |
-| `public` | not mounted by Strata   | `credentials.json` — `{ "apiKey": "…" }`, readable by services that depend on Strata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| Volume   | Mount point             | Contents                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `main`   | `/data` in `strata-sub` | `Strata-data/models/<SIZE>/` (GGUF shards of the Qwen3.8 sizes, Swift and Coder) or `Strata-data/models/qwen4-35b-a3b/`, `Strata-data/models/inkling-2-mini/`, `Strata-data/models/nemochonk/`, `Strata-data/models/glimmer/` and `Strata-data/models/deepseek41/` (one folder per family, named files), `Strata-data/packs/<size>/` (prepared packs), `Strata-data/mtp/` (draft layer), `Strata-data/dflash2/` (DFlash2 drafter, about 0.8 GB), `install/strata-<tag>.json` (each model's run settings, plus its `.log`), `state/` (each model's saved launch in `strata/launch/<preset>.json`, tuning, a copy of the key), `config/` (the launch presets, in `strata/launch-presets/<preset>.json`, and the Terminal's own settings) and `home/` (the Terminal's own), `startos/store.json` |
+| `public` | not mounted by Strata   | `credentials.json` — `{ "apiKey": "…" }`, readable by services that depend on Strata                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 The image's environment sets `STRATA_INSTALL_DIR=/data/install`, `XDG_STATE_HOME=/data/state`,
 `XDG_CONFIG_HOME=/data/config` and `HOME=/data/home`. On its first start over a volume in upstream's older layout, the entrypoint moves
@@ -89,9 +89,12 @@ and Ultra packs are 38.2 and 50.7 GB. They share the family folder's `tokenizer/
 (1.1 GB), which it fetches only when the selected card and plan enable drafting. Muse-Glimmer-1.5-30B's
 four GSQ-RCO GGUFs are 11.0–13.4 GB; they share a 2.1 GB picture reader (`mmproj-Muse-Glimmer-1.5-30B-Q8_0.gguf`),
 fetched only with Images on, and a 1.6 GB DFlash-2 drafter (`dflash-Muse-Glimmer-1.5-30B-Q4_K.gguf`), fetched only
-when setup's plan drafts on this card. Switching sizes accumulates files
+when setup's plan drafts on this card. DeepSeek-V4.1-Flash-1214 is by far the largest: its three GSQ-RCO builds are
+103.8, 121.0 and 138.8 GB in five shards each, and all need the same 110.6 GB Engram table
+(`DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf`), so a first build takes 214–249 GB. They also share an 8.5 GB
+DSpark-3 drafter, always fetched, and a 0.5 GB picture reader, fetched only with Images on. Switching sizes accumulates files
 until **Delete Models** removes them. Shard 2 is hard-linked between Qwen3.8 sizes and the Coder. In the Qwen4,
-Inkling, NemoChonk and Muse-Glimmer shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
+Inkling, NemoChonk, Muse-Glimmer and DeepSeek shared folders, **Delete Models** removes each selected build's downloads, resume files, prepared files,
 and run settings. It keeps known shared files while a downloaded or configured build uses them. If switching models
 leaves any of those files without a build, the action lists them as **Unused shared files**.
 
@@ -122,8 +125,10 @@ The package owns two JSON files. Strata's own config files are written by upstre
 
 Settings reach Strata as environment variables on every start (`PRESET`, `FAMILY`, `MODEL`, `CONTEXT`, `VISION`,
 `PORT`, `API_KEY`). The entrypoint turns them into `strata launch` flags and saves them into the model's launch preset.
-`VISION` is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). With 0.2.38, the wrapper also passes a
-Glimmer engine override so Off leaves a previously downloaded picture reader on disk without loading it.
+`VISION` is `off`, `gpu` or `cpu` (Set Model's Off / On (GPU) / On (CPU)). The wrapper also passes a
+Glimmer engine override so Off leaves a previously downloaded picture reader on disk without loading it. For DeepSeek,
+which has no such override and loads any reader it finds beside the weights, the package renames the file to
+`mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf.off` before a start with Images off, and back before one with Images on.
 `API_KEY` replaces the preset's key on every start, so a new key needs no setup run, only a restart.
 
 ## Dependencies
@@ -175,7 +180,7 @@ address fails for those services because they don't trust the server's root CA.
 
 Nothing is downloaded at install. Three critical tasks block the first start until the user runs **API Key**,
 **Set Web UI Password** and **Set Model**. On the first start after that, the entrypoint downloads the chosen weights
-from Hugging Face (roughly 11–84 GB, plus any picture reader and drafter files),
+from Hugging Face (roughly 11–84 GB, or 214–249 GB for DeepSeek, plus any picture reader and drafter files),
 prepares its pack, writes `install/strata-<tag>.json`, and only then loads the model. That can take hours on a slow
 connection. Later starts skip straight to loading, which takes 1–3 minutes while Strata reads 35–55 GB into RAM and
 page-locks part of it. The first start on a new engine version is the exception: the entrypoint drops run settings that
@@ -203,15 +208,15 @@ Five actions, all safe to run in any state.
   below it, the interface's bridge Base URL (`http://startos.internal:<port>/v1`) for Open WebUI and other services on the
   same server. With no key yet (the install task), the field opens with a freshly generated key, so Submit sets it.
 - **Set Model** — chooses the model (Qwen3.8-Flash-Next, Swift, Coder, Qwen4-35B-A3B, Inkling-2-Mini,
-  NemoChonk-Nano-95B-A7B and Muse-Glimmer-1.5-30B), context
+  NemoChonk-Nano-95B-A7B, Muse-Glimmer-1.5-30B and DeepSeek-V4.1-Flash-1214), context
   (32K/64K/128K/256K) and image support. Sizes that fit this server's `MemTotal` are listed first. One whose RAM
   figure exceeds `MemTotal` divided by `minRamFraction` (0.7) — about 1.4 times `MemTotal` — is greyed out and cannot
   be chosen; one that merely exceeds `MemTotal` is marked "more RAM than this server has" but stays selectable, and
   so does the size already in use, so a server that lost memory is never locked out of its own model. A model may
-  load more slowly from disk or fail to load, depending on the context and available memory. NemoChonk and
-  Muse-Glimmer show the upstream host RAM minimum, not the total memory needed for their weights. Strata places
+  load more slowly from disk or fail to load, depending on the context and available memory. NemoChonk,
+  Muse-Glimmer and DeepSeek show the upstream host RAM minimum, not the total memory needed for their weights. Strata places
   their weights at launch based on available RAM and video memory. A size whose shards all carry setup's `.done`
-  mark (Qwen4, Inkling, NemoChonk and Muse-Glimmer: whose required weights are whole at a pinned size) is labelled
+  mark (Qwen4, Inkling, NemoChonk, Muse-Glimmer and DeepSeek: whose required weights are whole at a pinned size) is labelled
   "downloaded"; otherwise the action shows an estimated weight download. Qwen4 GGUF reads images on the CPU with
   either On setting; Compact ignores Images but saves the preference for other models. A change to the selected model
   or its effective settings restarts Strata. Old sizes stay on disk.
@@ -288,10 +293,12 @@ a restore onto another server, Strata waits with the **Model Storage** failure u
    V100, driver 575–579), AMD (ROCm) and Intel Arc (SYCL) images are not packaged.
 2. Multi-GPU options (`GPU`/`GPUS`, `GPU_ROLES`), KV precision (`KV`), `PARALLEL`, tuning (`TUNE`, left at `skip`) and
    `STRATA_SET` engine settings are not exposed.
-3. The Gyro and NVFP4 models, Qwen4's Balanced and Ultra builds, Inkling-2-Mini's two GGUF builds, Hy4-Flash GGUF
-   and Ling-3.2-Air are not offered, nor NemoChonk's community GGUF and safetensors files, nor Muse-Glimmer's Unsloth and Meta builds. NemoChonk's memory tier,
+3. The Gyro and NVFP4 models, Qwen4's Balanced and Ultra builds, Inkling-2-Mini's two GGUF builds, Hy4.1-Flash
+   and Ling-3.2-Air are not offered, nor NemoChonk's GGUF (GSQ-RCO and community) and
+   safetensors files, nor Muse-Glimmer's Unsloth and Meta builds, nor the CHiPS-Abliterated builds of either. NemoChonk's memory tier,
    K/V format and DMTP-5 drafting are left at upstream's defaults. Upstream sizes Qwen4 Compact for a 12–16 GB card. On a server with more RAM, setup can
-   choose the 21.8 GB PLE table instead of the 11.5 GB table.
+   choose the 21.8 GB PLE table instead of the 11.5 GB table. Upstream sizes DeepSeek for a card with at least 12 GB;
+   **Set Model** does not check video memory, so it offers DeepSeek on smaller cards too.
 4. Upstream's MCP server (`tools/strata_mcp.py`) is not run.
 5. On one card upstream's default drafter is DFlash2, which answers one request at a time. `PARALLEL` isn't exposed, so
    apps sending requests together queue.

@@ -30,6 +30,7 @@ export type Preset = {
     | 'inkling-2-mini'
     | 'nemochonk'
     | 'glimmer'
+    | 'deepseek41'
   model: string
   ramGB: number
 } & (
@@ -89,7 +90,8 @@ const inkling = (file: string, bytes: number): NamedModelFiles => ({
   sidecars: ['Inkling-2-Mini-Vision-v2.strata', 'dflash2.safetensors'],
 })
 
-// NemoChonk and Glimmer use upstream's host-RAM floors, not their weight sizes.
+// NemoChonk, Glimmer and DeepSeek use upstream's host-RAM floors, not their
+// weight sizes.
 // Ultra and Compact share the picture reader, the draft layer and the
 // tokenizer folder. setup.py fetches the first two only when Images or drafting
 // is on, and the tokenizer files into `tokenizer/` beside the packs.
@@ -131,8 +133,42 @@ const glimmer = (quant: string, bytes: number) => {
   }
 }
 
-// Match setup.py, qwen4_family.py, inkling_family.py, nemochonk_family.py and
-// glimmer_family.py in the pinned image.
+// serve loads this file whenever it lies beside the weights, even with Images off
+// (dsv41_kind.py), so main.ts renames it away while they are off.
+export const deepseekReader = 'mmproj-DeepSeek-V4.1-Flash-1214-Q8_0.gguf'
+export const deepseekReaderOff = `${deepseekReader}.off`
+
+// Five shards per build. The builds share the Engram table, which is as large as
+// a build and so counts as weights here, the DSpark-3 drafter, and the picture
+// reader, which setup.py fetches only with Images on.
+const deepseek = (
+  quant: string,
+  shardBytes: readonly [number, number, number, number, number],
+) => {
+  const model = `GSQ-RCO-${quant}`
+  return {
+    family: 'deepseek41' as const,
+    model,
+    ramGB: 64,
+    namedFiles: {
+      weights: [
+        ...shardBytes.map((bytes, i) => ({
+          [`DeepSeek-V4.1-Flash-1214-${model}-0000${i + 1}-of-00005.gguf`]:
+            bytes,
+        })),
+        { 'DeepSeek-V4.1-Flash-1214-Engram-IQ4_NL.gguf': 110_595_290_720 },
+      ],
+      sidecars: [
+        'dspark-DeepSeek-V4.1-Flash-1214-MXFP4.gguf',
+        deepseekReader,
+        deepseekReaderOff,
+      ],
+    } satisfies NamedModelFiles,
+  }
+}
+
+// Match setup.py, qwen4_family.py, inkling_family.py, nemochonk_family.py,
+// glimmer_family.py and dsv41_family.py in the pinned image.
 export const presets = {
   iq2_xs: { family: 'qwen', model: 'IQ2_XS', ramGB: 48, downloadGB: 68 },
   q2_0: { family: 'qwen', model: 'Q2_0', ramGB: 48, downloadGB: 66 },
@@ -200,6 +236,18 @@ export const presets = {
   'glimmer-iq2_s': glimmer('IQ2_S', 11_805_729_024),
   'glimmer-iq3_xxs': glimmer('IQ3_XXS', 12_627_774_976),
   'glimmer-iq3_s': glimmer('IQ3_S', 13_442_362_880),
+  'deepseek-iq1_s': deepseek(
+    'IQ1_S',
+    [5_779_749, 20_674_880_256, 19_119_145_088, 39_443_632_000, 24_596_993_728],
+  ),
+  'deepseek-iq1_m': deepseek(
+    'IQ1_M',
+    [5_779_749, 39_906_244_064, 39_052_700_384, 39_715_165_312, 2_359_809_152],
+  ),
+  'deepseek-iq2_xxs': deepseek(
+    'IQ2_XXS',
+    [5_779_751, 39_822_993_184, 39_185_697_280, 38_856_356_416, 20_934_862_400],
+  ),
 } as const satisfies Record<string, Preset>
 
 export type PresetId = keyof typeof presets
@@ -233,9 +281,15 @@ export const modelsDir = `${dataDir}/models`
 // Strata's folder on a shared volume that holds the models.
 export const volumeFolder = 'strata-models'
 
+// The families whose setup.py tag prefix is not `<family>-`.
+const tagPrefixes: Partial<Record<Preset['family'], string>> = {
+  qwen: '',
+  deepseek41: 'deepseek-v4.1-flash-',
+}
+
 // setup.py's tag names the run settings, prepared pack and per-preset directory.
 export const modelTag = (preset: Preset) =>
-  `${preset.family === 'qwen' ? '' : `${preset.family}-`}${preset.model}`
+  `${tagPrefixes[preset.family] ?? `${preset.family}-`}${preset.model}`
 
 // Presets without named files download two shards per model directory.
 export const modelShards = 2

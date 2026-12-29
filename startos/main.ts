@@ -11,6 +11,7 @@ import {
   protectModelMount,
   requireModelVolume,
   serverModels,
+  showDeepseekReader,
   withModels,
 } from './modelFiles'
 import { sdk } from './sdk'
@@ -245,6 +246,12 @@ export const main = sdk.setupMain(async ({ effects }) => {
         requires: [],
       })
     }
+  }
+
+  if (preset.family === 'deepseek41') {
+    await withModels(effects, store.modelVolume, (models) =>
+      showDeepseekReader(models, store.vision !== 'off'),
+    )
   }
 
   // The entrypoint fixes the models directory inside /data, so the volume is

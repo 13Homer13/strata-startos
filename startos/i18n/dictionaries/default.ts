@@ -111,6 +111,9 @@ const dict = {
   'Muse-Glimmer-1.5-30B IQ2_S': 115,
   'Muse-Glimmer-1.5-30B IQ3_XXS': 116,
   'Muse-Glimmer-1.5-30B IQ3_S (Strata’s default, for 16–24 GB cards)': 117,
+  'DeepSeek-V4.1-Flash-1214 IQ1_S (smallest, for 12 GB cards and up)': 118,
+  'DeepSeek-V4.1-Flash-1214 IQ1_M (better quality, for 16 GB cards and up)': 119,
+  'DeepSeek-V4.1-Flash-1214 IQ2_XXS (best quality, for 24 GB cards and up)': 120,
 
   // main.ts
   'The web server in front of Strata is not answering, so the Web UI and the API are unreachable. Restart Strata; if it happens again, check the logs.': 81,

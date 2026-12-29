@@ -1,7 +1,7 @@
 import { T } from '@start9labs/start-sdk'
 import { execFile } from 'node:child_process'
 import type { Stats } from 'node:fs'
-import { lstat, readdir, readFile, rm, stat } from 'node:fs/promises'
+import { lstat, readdir, readFile, rename, rm, stat } from 'node:fs/promises'
 import { join } from 'node:path'
 import { promisify } from 'node:util'
 import { i18n } from './i18n'
@@ -9,6 +9,8 @@ import { sdk } from './sdk'
 import {
   configFile,
   dataDir,
+  deepseekReader,
+  deepseekReaderOff,
   installDir,
   modelsDir,
   modelShards,
@@ -300,6 +302,19 @@ export async function hasWeights(preset: Preset, models: string) {
         Object.keys(group).some((n) => whole.includes(n)),
       )
     : whole.filter((n) => n.endsWith('.gguf')).length >= modelShards
+}
+
+/** Hide DeepSeek's downloaded picture reader from Strata, or give it back. */
+export async function showDeepseekReader(models: string, show: boolean) {
+  const dir = resolvePath(modelDirectory(presets['deepseek-iq1_s']), models)
+  const [from, to] = show
+    ? [deepseekReaderOff, deepseekReader]
+    : [deepseekReader, deepseekReaderOff]
+  try {
+    await rename(join(dir, from), join(dir, to))
+  } catch (e: any) {
+    if (e.code !== 'ENOENT') throw e
+  }
 }
 
 // Files with more than one link (shard 2, which setup.py hard-links between

@@ -54,6 +54,15 @@ export const presetLabels: Record<PresetId, string> = {
   'glimmer-iq3_s': i18n(
     'Muse-Glimmer-1.5-30B IQ3_S (Strata’s default, for 16–24 GB cards)',
   ),
+  'deepseek-iq1_s': i18n(
+    'DeepSeek-V4.1-Flash-1214 IQ1_S (smallest, for 12 GB cards and up)',
+  ),
+  'deepseek-iq1_m': i18n(
+    'DeepSeek-V4.1-Flash-1214 IQ1_M (better quality, for 16 GB cards and up)',
+  ),
+  'deepseek-iq2_xxs': i18n(
+    'DeepSeek-V4.1-Flash-1214 IQ2_XXS (best quality, for 24 GB cards and up)',
+  ),
 }
 
 const inputSpec = InputSpec.of({

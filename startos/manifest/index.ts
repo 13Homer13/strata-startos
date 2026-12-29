@@ -14,7 +14,7 @@ export const manifest = setupManifest({
   sharedVolumes: true,
   images: {
     strata: {
-      source: { dockerTag: 'ghcr.io/niko1221/strata:0.2.38-cuda13' },
+      source: { dockerTag: 'ghcr.io/niko1221/strata:0.2.45-cuda13' },
       arch: ['x86_64'],
       emulateMissing: false,
       nvidiaContainer: true,
